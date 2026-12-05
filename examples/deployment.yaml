@@ -1,4 +1,4 @@
-# yaml-language-server: $schema=./schemas/deployment.schema.json
+# yaml-language-server: $schema=../schemas/deployment.schema.json
 #
 # Your Open Artifacts deployment. Edit this file, commit it, then run the Deploy workflow.
 # Every field is described in docs/configuration.md. Secrets never go in this file: they are GitHub Secrets.

@@ -3,16 +3,21 @@
 Deploy your own [Open Artifacts](https://github.com/openartifactsai/open-artifacts) instance on your own Cloudflare
 account, from your own GitHub repository, without giving up ownership of your artifacts, infrastructure or data.
 
-This repository is a GitHub template. You make a copy, edit one file (`deployment.yaml`), set a few GitHub Variables
-and Secrets, and run the **Deploy** workflow. The workflow builds the Open Artifacts release you pinned, checks the
-plan, creates or updates the Cloudflare resources with [Pulumi](https://www.pulumi.com/), and checks that the site
-answers. Upgrading later is changing the pinned version and running Deploy again.
+This repository is the deployment kit. You don't copy it: you create a small repository of your own from the template
+[open-artifacts-cloudflare-deploy](https://github.com/openartifactsai/open-artifacts-cloudflare-deploy). It holds one
+file you edit (`deployment.yaml`) and three short workflows that call this kit's reusable workflows, pinned to a commit
+of this repository. You set a few GitHub Variables and Secrets and run **Deploy**. The kit builds the Open Artifacts
+release you pinned, checks the plan, creates or updates the Cloudflare resources with [Pulumi](https://www.pulumi.com/),
+and checks that the site answers. Upgrading the application is changing the pinned version; upgrading the kit is
+changing one commit SHA, which Dependabot proposes as a pull request
+([docs/upgrades.md](docs/upgrades.md#updating-the-kit)).
 
-## Why this template
+## What you get
 
 - **Your accounts.** The Worker, the database, the domain and the deployment history live in your accounts.
-- **Pinned and verified.** The application is built from a release tag and the exact commit it points at. The
-  build and the deploy are separate jobs, and the deploy refuses a release whose digest changed in between.
+- **Pinned and verified.** The application is built from a release tag and the exact commit it points at, and the
+  kit runs at the exact commit your workflows pin. The build and the deploy are separate jobs, and the deploy refuses
+  a release whose digest changed in between.
 - **Protected data.** The database and the Worker (which holds every artifact) are protected from deletion and
   replacement. Every deploy is checked against a plan gate that refuses deletes, replacements, unsafe Durable Object
   migrations and taking over resources it did not create.
@@ -40,8 +45,10 @@ answers. Upgrading later is changing the pinned version and running Deploy again
 
 ## Quickstart
 
-1. Click **Use this template** and create your repository (private is fine).
-2. Edit `deployment.yaml`: set `domains.content.zone` to your dedicated zone. Review `settings`. Commit.
+1. On [open-artifacts-cloudflare-deploy](https://github.com/openartifactsai/open-artifacts-cloudflare-deploy), click
+   **Use this template** and create your repository (private is fine).
+2. In your repository, edit `deployment.yaml`: set `domains.content.zone` to your dedicated zone. Review `settings`.
+   Commit.
 3. In your repository, *Settings > Environments*, create an environment named **`production`**. Add the Variables and
    Secrets below to it.
 4. *Actions > Deploy > Run workflow*, with **initialize_stack** checked. This first run creates the Pulumi stack.
@@ -151,6 +158,7 @@ To find a release's commit: `git ls-remote https://github.com/openartifactsai/op
 | `the content zone already has DNS records under its apex` | The zone is in use. Use a dedicated zone, or remove those records if they are not needed. |
 | `a Worker / D1 database with this name already exists` | Something already uses `cloudflare.workerName` / `databaseName`. Pick other names, or remove the old resource yourself. The kit never takes over or deletes resources it did not create. |
 | `The stack belongs to another deployment` | `PULUMI_STACK` points at another deployment's stack. |
+| `The pipeline runs only from workflow_dispatch or push` | Your workflow calls the pipeline from another event (such as `pull_request`). Deploy and Preview are started by hand, or by a push if you opted in. |
 | Plan check `Refused` | The change would delete, replace or take over something. See [docs/recovery.md](docs/recovery.md). |
 | Smoke test fails right after the first deploy | A new workers.dev name or DNS record can take a few minutes; run Deploy again. It replaces nothing; the second deploy makes one expected update of the Worker (its Durable Object migration input is cleared). |
 
@@ -158,11 +166,12 @@ To find a release's commit: `git ls-remote https://github.com/openartifactsai/op
 
 - [Architecture](docs/architecture.md): boundaries, distribution, lifecycle, security model
 - [Cloudflare](docs/cloudflare.md): resources, ownership, provider findings
-- [Configuration](docs/configuration.md): every field of `deployment.yaml`
+- [Configuration](docs/configuration.md): every field of `deployment.yaml` (example: [examples/deployment.yaml](examples/deployment.yaml))
 - [State management](docs/state-management.md): Pulumi state, backends, stacks
 - [Upgrades and rollbacks](docs/upgrades.md) and [Recovery](docs/recovery.md)
 - [Development](docs/development.md): tests, and the live acceptance runbook
 - [ADR 0001](docs/adr/0001-deployment-architecture.md): the deployment architecture and the evidence behind it
+- [ADR 0002](docs/adr/0002-reusable-workflow-distribution.md): why deployments call this kit instead of copying it
 
 ## License
 

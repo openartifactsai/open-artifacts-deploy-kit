@@ -34,9 +34,20 @@ with a fresh export of what matters ([recovery.md](recovery.md#backups)).
 
 ## Updating the kit
 
-Kit changes (this repository's code and workflows) come from the template repository. Merge them into your copy like
-any upstream change; your `deployment.yaml` and GitHub settings are yours. Read the kit's changelog in its commits or
-releases for changes to the configuration format (`apiVersion`).
+Your workflows name the kit by commit SHA, with the release in a comment:
+
+```yaml
+uses: openartifactsai/open-artifacts-self-hosted-deployment-template/.github/workflows/pipeline.yml@<commit SHA> # v0.1.0
+```
+
+To update, change the SHA (and the comment) in `deploy.yml`, `preview.yml` and `validate.yml` to a newer kit release,
+then run Preview. The template's Dependabot configuration proposes these changes as a pull request; whether
+Dependabot rewrites a SHA pin together with its version comment has not been verified yet. Read the kit's release
+notes first: a change of the configuration format (`apiVersion`) needs an edit of `deployment.yaml` in the same pull
+request, and the pull request's Config check validates it against the new kit.
+
+Never point `uses:` at a branch or a moving tag: the kit runs with your Cloudflare and Pulumi credentials, and a SHA
+is the only reference that cannot change under you.
 
 ## Rotating secrets
 
@@ -51,7 +62,8 @@ Changing a secret updates the Worker in place (its secret bindings); the plan sh
 
 ## Deploying on merge (opt-in)
 
-Not enabled by default. To deploy every change of `deployment.yaml` merged to `main`, add to `deploy.yml`:
+Not enabled by default. To deploy every change of `deployment.yaml` merged to `main`, add to your repository's
+`deploy.yml`:
 
 ```yaml
 on:

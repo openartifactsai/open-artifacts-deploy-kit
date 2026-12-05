@@ -1,4 +1,5 @@
-// Workflow security: the properties the workflows must keep, read from the YAML the way GitHub reads it.
+// Workflow security: the properties the workflows must keep, read from the YAML the way GitHub reads it. pipeline.yml
+// and config-check.yml are reusable workflows that deployment repositories call; validate.yml is the kit's own CI.
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -19,10 +20,36 @@ function collect(node: unknown, key: string, out: unknown[] = []): unknown[] {
   return out;
 }
 const triggers = (wf: Record<string, any>) => Object.keys(typeof wf.on === 'string' ? { [wf.on]: null } : wf.on);
+const REUSABLE = ['config-check.yml', 'pipeline.yml'];
+type Step = { name?: string; uses?: string; run?: string; if?: string; with?: Record<string, unknown>; env?: Record<string, string>; 'working-directory'?: string };
+const stepsOf = (file: string, job: string) => workflow(file).jobs[job].steps as Step[];
 
 describe('workflow security', () => {
-  it('has the three workflows and the shared pipeline', () => {
-    assert.deepEqual(files.sort(), ['deploy.yml', 'pipeline.yml', 'preview.yml', 'validate.yml']);
+  it('has the two reusable workflows and the kit CI', () => {
+    assert.deepEqual(files.sort(), ['config-check.yml', 'pipeline.yml', 'validate.yml']);
+    for (const file of REUSABLE) assert.deepEqual(triggers(workflow(file)), ['workflow_call'], file);
+  });
+
+  it('runs the kit at the commit the caller pinned, never the caller\'s copy', () => {
+    for (const file of REUSABLE) {
+      for (const [name, job] of Object.entries(workflow(file).jobs as Record<string, { steps: Step[] }>)) {
+        const kit = job.steps.find((s) => s.uses?.startsWith('actions/checkout@') && s.with?.path === 'kit');
+        assert.ok(kit, `${file}/${name}: checks out the kit`);
+        assert.equal(kit.with?.repository, '${{ job.workflow_repository }}', `${file}/${name}`);
+        assert.equal(kit.with?.ref, '${{ job.workflow_sha }}', `${file}/${name}`);
+        // A local action resolves against the caller's workspace: it must name the kit's checkout.
+        for (const step of job.steps) if (step.uses?.startsWith('./')) assert.match(step.uses, /^\.\/kit\//, `${file}/${name}: ${step.uses}`);
+        assert.ok(job.steps.indexOf(kit) < job.steps.findIndex((s) => s.uses?.startsWith('./kit/')), `${file}/${name}: kit checked out before use`);
+      }
+    }
+  });
+
+  it('refuses events other than a manual run or a push, before anything with secrets', () => {
+    const guard = stepsOf('pipeline.yml', 'build')[0]!;
+    assert.equal(guard.env?.EVENT, '${{ github.event_name }}');
+    assert.match(guard.run!, /workflow_dispatch\|push\)/);
+    assert.match(guard.run!, /\*\) .*exit 1/);
+    assert.deepEqual(workflow('pipeline.yml').jobs.deploy.needs, 'build');
   });
 
   it('never runs untrusted pull request code with secrets', () => {
@@ -61,9 +88,7 @@ describe('workflow security', () => {
     }
   });
 
-  it('deploys only by hand, never destroys, never shows secrets', () => {
-    assert.deepEqual(triggers(workflow('deploy.yml')), ['workflow_dispatch']);
-    assert.deepEqual(triggers(workflow('preview.yml')), ['workflow_dispatch']);
+  it('never destroys, never shows secrets', () => {
     for (const file of files) {
       const source = text(file);
       for (const forbidden of [/pulumi\s+destroy/, /--show-secrets/, /stack\s+export/, /pulumi\s+(stack\s+)?rm\b/, /--target-dependents/]) assert.ok(!forbidden.test(source), `${file}: ${forbidden}`);
@@ -96,13 +121,16 @@ describe('workflow security', () => {
     assert.match(deploy.concurrency.group, /vars\.PULUMI_STACK/);
     const up = (deploy.steps as { if?: string; run?: string }[]).find((s) => /pulumi up/.test(s.run ?? ''))!;
     assert.equal(up.if, 'inputs.apply', 'preview must not apply');
-    assert.equal(workflow('preview.yml').jobs.preview.with.apply, false);
   });
 
-  it('creates a stack only when asked to', () => {
-    const select = (workflow('pipeline.yml').jobs.deploy.steps as { run?: string }[]).find((s) => /stack select/.test(s.run ?? ''))!.run!;
-    assert.match(select, /elif \[ "\$INITIALIZE_STACK" = "true" \]; then\s+pulumi stack init/);
-    assert.ok(!/stack select[^\n]*--create/.test(select));
-    assert.equal(workflow('deploy.yml').on.workflow_dispatch.inputs.initialize_stack.default, false);
+  it('creates a stack only when a person asks for it on a manual run', () => {
+    const select = stepsOf('pipeline.yml', 'deploy').find((s) => /stack select/.test(s.run ?? ''))!;
+    assert.match(select.run!, /elif \[ "\$INITIALIZE_STACK" = "true" \]; then\s+pulumi stack init/);
+    assert.ok(!/stack select[^\n]*--create/.test(select.run!));
+    assert.equal(select.env?.INITIALIZE_STACK, "${{ inputs.initialize_stack && github.event_name == 'workflow_dispatch' }}");
+  });
+
+  it('reads the caller\'s deployment.yaml, not the kit\'s example', () => {
+    for (const job of ['build', 'deploy']) assert.equal(workflow('pipeline.yml').jobs[job].env.OA_DEPLOYMENT_FILE, '${{ github.workspace }}/site/deployment.yaml');
   });
 });

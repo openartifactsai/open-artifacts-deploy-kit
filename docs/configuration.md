@@ -1,8 +1,10 @@
 # Configuration
 
-Everything about a deployment is in `deployment.yaml`, checked against `schemas/deployment.schema.json` and then by
-`src/config.ts`. Unknown fields, wrong types and placeholders (`"<…>"`) are refused before a deploy. Validate locally
-with `node scripts/validate-config.ts --deploy`.
+Everything about a deployment is in `deployment.yaml` at the root of your deployment repository (the kit keeps an
+example in [examples/deployment.yaml](../examples/deployment.yaml)), checked against `schemas/deployment.schema.json`
+and then by `src/config.ts`. Unknown fields, wrong types and placeholders (`"<…>"`) are refused before a deploy. Your
+repository's Validate workflow checks it on every pull request; locally, from a kit checkout:
+`node scripts/validate-config.ts --deploy --file <path to your deployment.yaml>`.
 
 Each setting has one source: this file for configuration, GitHub Variables for where to deploy, GitHub Secrets for
 secrets. Nothing is overridden from another layer, and the kit keeps no Pulumi stack configuration.

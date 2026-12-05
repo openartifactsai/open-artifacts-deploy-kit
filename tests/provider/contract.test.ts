@@ -46,7 +46,7 @@ function preview(extraEnv: NodeJS.ProcessEnv = {}): { status: number | null; pla
   return { status: result.status, plan: JSON.parse(result.stdout) as PreviewJson, stderr: result.stderr, raw: result.stdout };
 }
 
-const deploymentYaml = readFileSync(join(REPO_ROOT, 'deployment.yaml'), 'utf8').replace('"<your-content-zone>"', 'example-content.net');
+const deploymentYaml = readFileSync(join(REPO_ROOT, 'examples/deployment.yaml'), 'utf8').replace('"<your-content-zone>"', 'example-content.net');
 
 before(() => {
   mkdirSync(join(work, 'state'));

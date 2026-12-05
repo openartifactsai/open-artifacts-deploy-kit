@@ -7,7 +7,10 @@ import { parse as parseYaml } from 'yaml';
 import { checkContentZone } from './origins.ts';
 
 export const REPO_ROOT = fileURLToPath(new URL('..', import.meta.url));
-export const DEFAULT_DEPLOYMENT_FILE = `${REPO_ROOT}deployment.yaml`;
+/** The example configuration, kept in step with the user template's deployment.yaml. */
+export const EXAMPLE_DEPLOYMENT_FILE = `${REPO_ROOT}examples/deployment.yaml`;
+/** The workflows point OA_DEPLOYMENT_FILE at the user's deployment.yaml; locally the example is the default. */
+export const DEFAULT_DEPLOYMENT_FILE = process.env.OA_DEPLOYMENT_FILE || EXAMPLE_DEPLOYMENT_FILE;
 const SCHEMA_FILE = `${REPO_ROOT}schemas/deployment.schema.json`;
 
 export interface DeploymentConfig {
