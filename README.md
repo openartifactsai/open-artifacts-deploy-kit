@@ -72,11 +72,12 @@ access can run the workflows with them from any branch.
 | --- | --- | --- |
 | `CLOUDFLARE_API_TOKEN` | See below | Deploys the resources. |
 | `PULUMI_ACCESS_TOKEN` | Pulumi Cloud, *Access tokens* | Reads and writes the deployment state. |
-| `OA_SIGNING_KEYS` | `openssl rand -base64 48` | Signs page and link tokens. Keep it: changing it signs everyone out. |
-| `OA_OWNER_KEY` | `openssl rand -base64 32` | The owner's sign-in key. Keep a copy: you sign in with it. |
+| `OA_SIGNING_KEYS` | `openssl rand -base64 48 \| tr -d '\n=+/'` | Signs page and link tokens. Keep it: changing it signs everyone out. |
+| `OA_OWNER_KEY` | `openssl rand -base64 32 \| tr -d '\n=+/'` | The owner's sign-in key. Keep a copy: you sign in with it. |
 | `OA_AUTH` | optional, JSON | Other sign-in methods (GitHub, OIDC); see [Sign-in with GitHub or an OIDC provider](#sign-in-with-github-or-an-oidc-provider). |
 
-The kit never generates, rotates or prints these. Rotating one is a separate, deliberate step
+The key commands are upstream's: `tr` drops the trailing newline and the `+ / =` characters, which would need
+escaping in the `#key=<owner key>` sign-in address. The kit never generates, rotates or prints these. Rotating one is a separate, deliberate step
 ([docs/upgrades.md](docs/upgrades.md#rotating-secrets)).
 
 ### Cloudflare API token
