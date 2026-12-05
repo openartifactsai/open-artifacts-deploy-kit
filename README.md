@@ -70,12 +70,12 @@ access can run the workflows with them from any branch.
 | Variable | Example | What |
 | --- | --- | --- |
 | `CLOUDFLARE_ACCOUNT_ID` | `0123456789abcdef0123456789abcdef` | Dashboard, *Account home*, Account ID. |
-| `PULUMI_STACK` | `my-org/open-artifacts/production` | The stack: your Pulumi organization (or user name), the project `open-artifacts`, a stack name. |
+| `PULUMI_STACK` | `my-org/open-artifacts/production` | The stack: your Pulumi organization, the project `open-artifacts`, a stack name. A new Pulumi Cloud account comes with an organization, often named after your email and ending in `-org`. |
 
 | Secret | How to make it | What |
 | --- | --- | --- |
 | `CLOUDFLARE_API_TOKEN` | See below | Deploys the resources. |
-| `PULUMI_ACCESS_TOKEN` | Pulumi Cloud, *Access tokens* | Reads and writes the deployment state. |
+| `PULUMI_ACCESS_TOKEN` | Pulumi Cloud: account menu at the bottom left, *Personal access tokens* (or search "personal access token" in the sidebar); set an expiry | Reads and writes the deployment state. |
 | `OA_SIGNING_KEYS` | `openssl rand -base64 48 \| tr -d '\n=+/'` | Signs page and link tokens. Keep it: changing it signs everyone out. |
 | `OA_OWNER_KEY` | `openssl rand -base64 32 \| tr -d '\n=+/'` | The owner's sign-in key. Keep a copy: you sign in with it. |
 | `OA_AUTH` | optional, JSON | Other sign-in methods (GitHub, OIDC); see [Sign-in with GitHub or an OIDC provider](#sign-in-with-github-or-an-oidc-provider). |
