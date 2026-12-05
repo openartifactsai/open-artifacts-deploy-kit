@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://github.com/openartifactsai/open-artifacts-self-hosted-deployment-template/schemas/deployment.schema.json",
+  "$id": "https://github.com/openartifactsai/open-artifacts-deploy-kit/schemas/deployment.schema.json",
   "title": "Open Artifacts deployment",
   "description": "The declarative configuration of one self-hosted Open Artifacts deployment. Secrets never go here: they are GitHub Secrets (see README.md).",
   "type": "object",

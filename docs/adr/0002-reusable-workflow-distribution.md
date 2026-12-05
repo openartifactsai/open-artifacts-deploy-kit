@@ -59,5 +59,5 @@ public repository, and Dependabot updates the references of called reusable work
 - actionlint 1.7.12 does not know `job.workflow_repository` and `job.workflow_sha`; `.github/actionlint.yaml` exempts
   those two properties only.
 - Users who want to change the Pulumi program fork the kit and pin their fork.
-- The kit's repository name still says "template". Renaming it changes the `uses:` path users pin; do it before the
-  first release, if at all.
+- The kit's repository was renamed from `open-artifacts-self-hosted-deployment-template` to
+  `open-artifacts-deploy-kit` before its first release, so no deployment pins the old `uses:` path.

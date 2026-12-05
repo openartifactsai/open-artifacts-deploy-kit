@@ -15,7 +15,7 @@ migrates itself on the first request after the deploy; each artifact's object ad
 What can stop it:
 
 - The build refuses a release whose Cloudflare contract has something the kit does not map (a new binding type, a
-  new required variable, a deleted or renamed Durable Object class). Update the kit first (a newer template version),
+  new required variable, a deleted or renamed Durable Object class). Update the kit first (a newer kit release),
   or stay on the previous release.
 - The plan gate refuses deletions and replacements. An upgrade should produce updates only.
 
@@ -37,7 +37,7 @@ with a fresh export of what matters ([recovery.md](recovery.md#backups)).
 Your workflows name the kit by commit SHA, with the release in a comment:
 
 ```yaml
-uses: openartifactsai/open-artifacts-self-hosted-deployment-template/.github/workflows/pipeline.yml@<commit SHA> # v0.1.0
+uses: openartifactsai/open-artifacts-deploy-kit/.github/workflows/pipeline.yml@<commit SHA> # v0.1.0
 ```
 
 To update, change the SHA (and the comment) in `deploy.yml`, `preview.yml` and `validate.yml` to a newer kit release,
