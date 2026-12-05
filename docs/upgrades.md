@@ -8,6 +8,11 @@
    (for an annotated tag, the `^{}` line is the commit).
 3. Set `application.version` and `application.commit` in `deployment.yaml`, commit, run **Preview**, then **Deploy**.
 
+`application.commit` is optional. Without it the build uses whatever commit the tag points at when it runs, so if
+upstream ever moves a tag, your next deploy builds the new commit without any change on your side. The run shows a
+warning and the summary records the commit built. Pin the commit when you want each deploy to build exactly what you
+reviewed.
+
 What happens to data: the Worker keeps its name, so its Durable Objects (every artifact) stay. The catalog's schema
 migrates itself on the first request after the deploy; each artifact's object adds the tables it lacks when next used
 (upstream behaviour). If the release adds Durable Object classes, the kit sends only the new migration steps.

@@ -34,10 +34,10 @@ Pulumi state records which Cloudflare resources exist and their settings. It is 
 ## Application distribution
 
 ```text
-deployment.yaml (repository, tag, commit), kit checked out at the pinned commit
+deployment.yaml (repository, tag, optional commit), kit checked out at the pinned commit
    │
    ▼  build job: no secrets, no environment
-git fetch <commit>; check tag → commit; npm ci + build (root, deploy/cloudflare)
+resolve tag → commit (must equal the pinned commit, if any); git fetch <commit>; npm ci + build
    │  read deploy/cloudflare/wrangler.jsonc → contract (fail-closed)
    │  copy dist/site/{worker.js, *.wasm} and dist/assets (minus _headers)
    ▼
@@ -46,6 +46,9 @@ git fetch <commit>; check tag → commit; npm ci + build (root, deploy/cloudflar
    ▼  deploy job: secrets, environment `production`
 verify digest, files, source, Worker exports
 ```
+
+The manifest records the commit actually built, so the digest binds it: when `application.commit` is left out, a tag
+moved during a run still cannot change what that run deploys, and the summary and stack outputs name the commit.
 
 `dist/rooms` is never copied. The release check also refuses a Worker module that does not export `default`,
 `ArtifactObject` and `SiteHubObject` (the rooms Worker exports `DevArtifactObject`).

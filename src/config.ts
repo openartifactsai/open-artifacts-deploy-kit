@@ -15,7 +15,7 @@ const SCHEMA_FILE = `${REPO_ROOT}schemas/deployment.schema.json`;
 
 export interface DeploymentConfig {
   apiVersion: 'deploy.open-artifacts.ai/v1alpha1';
-  application: { repository: string; version: string; commit: string };
+  application: { repository: string; version: string; commit?: string };
   provider: 'cloudflare';
   domains: { app: { mode: 'workers-dev' }; content: { zone: string } };
   settings: {

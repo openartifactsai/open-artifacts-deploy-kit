@@ -15,8 +15,8 @@ changing one commit SHA, which Dependabot proposes as a pull request
 ## What you get
 
 - **Your accounts.** The Worker, the database, the domain and the deployment history live in your accounts.
-- **Pinned and verified.** The application is built from a release tag and the exact commit it points at, and the
-  kit runs at the exact commit your workflows pin. The build and the deploy are separate jobs, and the deploy refuses
+- **Pinned and verified.** The application is built from a release tag, checked against the exact commit you pin
+  (optional, recommended), and the kit runs at the exact commit your workflows pin. The build and the deploy are separate jobs, and the deploy refuses
   a release whose digest changed in between.
 - **Protected data.** The database and the Worker (which holds every artifact) are protected from deletion and
   replacement. Every deploy is checked against a plan gate that refuses deletes, replacements, unsafe Durable Object
@@ -144,8 +144,8 @@ configured by hand, and its path rules have not been tried with an app on `worke
 
 ## Upgrade
 
-Change `application.version` and `application.commit` in `deployment.yaml` to a newer release tag and the commit it
-points at, commit, and run Deploy. Data stays: the catalog migrates itself on the first request, and the Worker keeps
+Change `application.version` in `deployment.yaml` to a newer release tag, and `application.commit` to the commit it
+points at (or remove `commit` to build whatever the tag points at), commit, and run Deploy. Data stays: the catalog migrates itself on the first request, and the Worker keeps
 its Durable Objects. Read [docs/upgrades.md](docs/upgrades.md) before upgrading, especially about rollbacks.
 
 To find a release's commit: `git ls-remote https://github.com/openartifactsai/open-artifacts refs/tags/v0.23.0

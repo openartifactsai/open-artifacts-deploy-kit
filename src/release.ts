@@ -12,10 +12,18 @@ export const CONTRACT_FILE = 'contract.json';
 export const WORKER_DIR = 'worker';
 export const ASSETS_DIR = 'assets';
 
+/** What a release was built from: the tag and the commit it pointed at when the build resolved it. */
 export interface ApplicationSource {
   repository: string;
   version: string;
   commit: string;
+}
+
+/** What deployment.yaml asks for. Without `commit`, the build uses the commit the tag points at when it runs. */
+export interface PinnedApplication {
+  repository: string;
+  version: string;
+  commit?: string;
 }
 
 export interface ReleaseManifest {
@@ -105,7 +113,7 @@ export function readRelease(dir: string): { manifest: ReleaseManifest; digest: s
  * Verifies a release folder: its digest when one is expected, its source against the deployment's pinned application,
  * every file's hash, no file missing or extra, and the Worker module. Returns the verified release.
  */
-export function verifyRelease(dir: string, expected: { source: ApplicationSource; digest?: string }): Release {
+export function verifyRelease(dir: string, expected: { source: PinnedApplication; digest?: string }): Release {
   const { manifest, digest } = readRelease(dir);
   if (expected.digest !== undefined && expected.digest !== digest) {
     throw new ReleaseError(`Release digest mismatch: expected ${expected.digest}, found ${digest}. The release changed after it was built.`);
@@ -115,10 +123,12 @@ export function verifyRelease(dir: string, expected: { source: ApplicationSource
     throw new ReleaseError('The release manifest is incomplete (files or worker).');
   }
   for (const key of ['repository', 'version', 'commit'] as const) {
+    if (key === 'commit' && expected.source.commit === undefined) continue;
     if (manifest.source?.[key] !== expected.source[key]) {
       throw new ReleaseError(`The release was built from ${key} ${JSON.stringify(manifest.source?.[key])}, but deployment.yaml pins ${JSON.stringify(expected.source[key])}.`);
     }
   }
+  if (!/^[0-9a-f]{40}$/.test(manifest.source.commit)) throw new ReleaseError('The release manifest names no source commit.');
   if (`v${manifest.applicationVersion}` !== manifest.source.version) {
     throw new ReleaseError(`The release reports application version ${manifest.applicationVersion}, which does not match tag ${manifest.source.version}.`);
   }
@@ -147,8 +157,11 @@ export function verifyRelease(dir: string, expected: { source: ApplicationSource
   return { dir, digest, manifest, contract };
 }
 
-/** Checks `git ls-remote --tags <url> refs/tags/<v> refs/tags/<v>^{}` output: the tag must point at the pinned commit. */
-export function checkTagCommit(lsRemote: string, source: ApplicationSource): void {
+/**
+ * Reads `git ls-remote --tags <url> refs/tags/<v> refs/tags/<v>^{}` output and returns the commit the tag points at.
+ * When deployment.yaml pins a commit, the tag must point at it.
+ */
+export function resolveTagCommit(lsRemote: string, source: PinnedApplication): string {
   const refs = lsRemote
     .trim()
     .split('\n')
@@ -157,7 +170,10 @@ export function checkTagCommit(lsRemote: string, source: ApplicationSource): voi
   // An annotated tag lists the tag object and, with ^{}, the commit it points at.
   const tagged = refs.find(([, ref]) => ref === `refs/tags/${source.version}^{}`) ?? refs.find(([, ref]) => ref === `refs/tags/${source.version}`);
   if (!tagged) throw new ReleaseError(`Tag ${source.version} does not exist in ${source.repository}.`);
-  if (tagged[0] !== source.commit) throw new ReleaseError(`Tag ${source.version} points at ${tagged[0]}, but deployment.yaml pins ${source.commit}.`);
+  const commit = tagged[0];
+  if (!/^[0-9a-f]{40}$/.test(commit)) throw new ReleaseError(`Tag ${source.version} resolves to ${JSON.stringify(commit)}, not a commit SHA.`);
+  if (source.commit !== undefined && commit !== source.commit) throw new ReleaseError(`Tag ${source.version} points at ${commit}, but deployment.yaml pins ${source.commit}.`);
+  return commit;
 }
 
 /** Upstream's `engines.node`, in the form `>=X.Y.Z` only: another form fails closed, so a changed requirement is not ignored. */
