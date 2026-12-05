@@ -33,8 +33,12 @@ changing one commit SHA, which Dependabot proposes as a pull request
 
 ## Prerequisites
 
-1. **A Cloudflare account** on Workers Paid (USD 5 a month). Workers Free allows 10 ms of CPU per request, which
-   Open Artifacts often exceeds ([upstream costs](https://github.com/openartifactsai/open-artifacts/blob/main/deploy/cloudflare/README.md#costs)).
+1. **A Cloudflare account.** Workers Free is enough to start. Its main limit is 10 ms of CPU per request: upstream
+   expects opening and importing large artifacts to pass it, which shows as **Error 1102** ("Worker exceeded resource
+   limits"). Free also caps requests at 100,000 a day and Durable Objects at daily quotas. If you hit these, move to
+   Workers Paid (USD 5 a month): nothing in the deployment changes. How Open Artifacts fares on Free has not been
+   measured yet ([Cloudflare limits](https://developers.cloudflare.com/workers/platform/limits/),
+   [upstream costs](https://github.com/openartifactsai/open-artifacts/blob/main/deploy/cloudflare/README.md#costs)).
 2. **A workers.dev subdomain** on that account: open *Workers & Pages* in the Cloudflare dashboard once and choose one.
    The app will be at `https://open-artifacts.<your-subdomain>.workers.dev`.
 3. **A domain used for nothing else**, added to that Cloudflare account as an active zone, for example
@@ -161,6 +165,8 @@ To find a release's commit: `git ls-remote https://github.com/openartifactsai/op
 | `The stack belongs to another deployment` | `PULUMI_STACK` points at another deployment's stack. |
 | `The pipeline runs only from workflow_dispatch or push` | Your workflow calls the pipeline from another event (such as `pull_request`). Deploy and Preview are started by hand, or by a push if you opted in. |
 | Plan check `Refused` | The change would delete, replace or take over something. See [docs/recovery.md](docs/recovery.md). |
+| Error 1102 "Worker exceeded resource limits" | A request needed more CPU than the plan allows (10 ms on Workers Free). Moving the account to Workers Paid raises it; the deployment itself does not change. Please report which action it was. |
+| Error 1027 | The Workers Free daily request limit (100,000, reset at 00:00 UTC). |
 | Smoke test fails right after the first deploy | A new workers.dev name or DNS record can take a few minutes; run Deploy again. It replaces nothing; the second deploy makes one expected update of the Worker (its Durable Object migration input is cleared). |
 
 ## Documentation

@@ -38,9 +38,9 @@ None of the offline layers is evidence that a deploy works. Treat "all tests pas
 
 ## Live acceptance runbook
 
-Run on a dedicated Cloudflare account (Workers Paid), a dedicated zone, a fresh repository from the template whose
-workflows pin the kit commit under test, and a fresh Pulumi stack. Record each step's result and the run URL. Steps 1 to
-9 are the release gate for marking the Cloudflare target as live-verified.
+Run on a dedicated Cloudflare account (Workers Free, the plan users start on), a dedicated zone, a fresh repository from
+the template whose workflows pin the kit commit under test, and a fresh Pulumi stack. Record each step's result and the
+run URL. Steps 1 to 9 are the release gate for marking the Cloudflare target as live-verified.
 
 1. **Fresh deploy.** Run Deploy with `initialize_stack`. Expect: build, verify, preflight (Worker and database "not
    created yet"), plan check with 7 creates and no refusal, apply, smoke test passed. Check the Cloudflare dashboard:
@@ -70,6 +70,9 @@ workflows pin the kit commit under test, and a fresh Pulumi stack. Record each s
     summary and `kit/` checkout show the new commit; nothing is replaced. Check whether Dependabot opens this change.
 12. **Takeover refusal.** On a fresh stack with `workerName` set to an existing unrelated Worker, Deploy is refused by
     the plan check.
+
+On Workers Free, record every Error 1102 (CPU) with the action that caused it: these are the measurements upstream
+lacks, and they decide whether the kit must recommend Workers Paid.
 
 Also confirm the API token permission list in the README (step 1 with exactly those permissions) and that the smoke
 test's content-host check passes on a zone with Universal SSL only.
