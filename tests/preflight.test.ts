@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { CloudflareApi, type Fetch } from '../src/cloudflare-api.ts';
 import { checkStackIdentity, checkStackName, PreflightError, runPreflight } from '../src/preflight.ts';
-import { checkNodeVersion, checkTagCommit, ReleaseError } from '../src/release.ts';
+import { checkNodeVersion, ReleaseError, resolveTagCommit } from '../src/release.ts';
 import { SOURCE, validConfig } from './helpers.ts';
 
 const ACCOUNT = '0123456789abcdef0123456789abcdef';
@@ -108,14 +108,22 @@ describe('stack selection', () => {
 describe('build checks', () => {
   const annotated = `1111111111111111111111111111111111111111\trefs/tags/v0.23.0\n${SOURCE.commit}\trefs/tags/v0.23.0^{}\n`;
 
-  it('accepts a tag that points at the pinned commit (annotated or lightweight)', () => {
-    assert.doesNotThrow(() => checkTagCommit(annotated, SOURCE));
-    assert.doesNotThrow(() => checkTagCommit(`${SOURCE.commit}\trefs/tags/v0.23.0\n`, SOURCE));
+  const { commit: _unpinned, ...tagOnly } = SOURCE;
+
+  it('resolves a tag to its commit (annotated or lightweight), and checks it against a pinned commit', () => {
+    assert.equal(resolveTagCommit(annotated, SOURCE), SOURCE.commit);
+    assert.equal(resolveTagCommit(`${SOURCE.commit}\trefs/tags/v0.23.0\n`, SOURCE), SOURCE.commit);
   });
 
-  it('refuses a tag that moved or does not exist', () => {
-    assert.throws(() => checkTagCommit(`${'2'.repeat(40)}\trefs/tags/v0.23.0\n`, SOURCE), (e: unknown) => e instanceof ReleaseError && /points at 2{40}/.test(e.message));
-    assert.throws(() => checkTagCommit('', SOURCE), /does not exist/);
+  it('without a pinned commit, builds whatever the tag points at, never the annotated tag object', () => {
+    assert.equal(resolveTagCommit(annotated, tagOnly), SOURCE.commit);
+    assert.equal(resolveTagCommit(`${'2'.repeat(40)}\trefs/tags/v0.23.0\n`, tagOnly), '2'.repeat(40));
+  });
+
+  it('refuses a tag that moved away from the pinned commit, or does not exist', () => {
+    assert.throws(() => resolveTagCommit(`${'2'.repeat(40)}\trefs/tags/v0.23.0\n`, SOURCE), (e: unknown) => e instanceof ReleaseError && /points at 2{40}/.test(e.message));
+    assert.throws(() => resolveTagCommit('', SOURCE), /does not exist/);
+    assert.throws(() => resolveTagCommit('', tagOnly), /does not exist/);
   });
 
   it('checks the upstream Node.js requirement, and fails closed on forms it does not parse', () => {

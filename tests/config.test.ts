@@ -52,7 +52,13 @@ describe('deployment.yaml', () => {
     assert.ok(problemsOf(() => validateDeployment(withChange((c) => (c.extra = true)), 'template')).length > 0);
   });
 
-  it('refuses floating or unpinned application versions', () => {
+  it('accepts a release tag without a commit: the build then resolves the tag', () => {
+    const config = validateDeployment(withChange((c) => delete c.application.commit), 'deploy');
+    assert.equal(config.application.commit, undefined);
+    assert.equal(config.application.version, 'v0.23.0');
+  });
+
+  it('refuses floating versions and malformed commits', () => {
     for (const [field, value] of [
       ['version', 'latest'],
       ['version', 'main'],

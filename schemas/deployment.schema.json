@@ -12,10 +12,10 @@
       "const": "deploy.open-artifacts.ai/v1alpha1"
     },
     "application": {
-      "description": "The Open Artifacts release to deploy, pinned to an immutable commit.",
+      "description": "The Open Artifacts release to deploy: a release tag, and optionally the commit it must point at.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["repository", "version", "commit"],
+      "required": ["repository", "version"],
       "properties": {
         "repository": {
           "description": "The GitHub repository the application is built from (owner/name).",
@@ -23,12 +23,12 @@
           "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"
         },
         "version": {
-          "description": "A release tag of that repository, such as v0.23.0. The build checks that the tag points at `commit`.",
+          "description": "A release tag of that repository, such as v0.23.0. When `commit` is set, the build checks that the tag points at it.",
           "type": "string",
           "pattern": "^v[0-9]+\\.[0-9]+\\.[0-9]+$"
         },
         "commit": {
-          "description": "The full 40-character commit SHA the tag points at.",
+          "description": "Optional. The full 40-character commit SHA the tag points at. Set it so that a moved tag cannot change what you deploy; without it, the build uses the commit the tag points at when it runs.",
           "type": "string",
           "pattern": "^[0-9a-f]{40}$"
         }

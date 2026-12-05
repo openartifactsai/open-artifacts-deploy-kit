@@ -12,7 +12,7 @@ import { parseWranglerContract, type WorkerContract } from '../src/contract.ts';
 import {
   ASSETS_DIR,
   checkNodeVersion,
-  checkTagCommit,
+  resolveTagCommit,
   checkWorkerModule,
   CONTRACT_FILE,
   listFiles,
@@ -46,16 +46,20 @@ function run(command: string, args: string[], cwd: string): string {
 
 const url = `https://github.com/${application.repository}.git`;
 
-// 1. The source, at the pinned commit, and the tag's commit checked against it.
+// 1. The commit the tag points at (checked against application.commit when set), then the source at that commit.
 rmSync(work, { recursive: true, force: true });
 mkdirSync(work, { recursive: true });
 run('git', ['init', '--quiet'], work);
-run('git', ['fetch', '--quiet', '--depth=1', '--no-tags', url, application.commit], work);
+const lsRemote = run('git', ['ls-remote', '--tags', url, `refs/tags/${application.version}`, `refs/tags/${application.version}^{}`], work);
+const commit = resolveTagCommit(lsRemote, application);
+if (application.commit === undefined) {
+  const notice = `deployment.yaml does not pin application.commit: building ${application.version} at ${commit}, the commit the tag points at now. Set application.commit so that a moved tag cannot change what you deploy.`;
+  console.log(process.env.GITHUB_ACTIONS === 'true' ? `::warning title=Unpinned application commit::${notice}` : `Warning: ${notice}`);
+}
+run('git', ['fetch', '--quiet', '--depth=1', '--no-tags', url, commit], work);
 run('git', ['-c', 'advice.detachedHead=false', 'checkout', '--quiet', 'FETCH_HEAD'], work);
 const head = run('git', ['rev-parse', 'HEAD'], work).trim();
-if (head !== application.commit) throw new ReleaseError(`Fetched ${head}, expected ${application.commit}.`);
-const lsRemote = run('git', ['ls-remote', '--tags', url, `refs/tags/${application.version}`, `refs/tags/${application.version}^{}`], work);
-checkTagCommit(lsRemote, application);
+if (head !== commit) throw new ReleaseError(`Fetched ${head}, expected ${commit}.`);
 
 // 2. The upstream build, with the upstream lockfiles.
 const rootPackage = JSON.parse(readFileSync(join(work, 'package.json'), 'utf8')) as { engines?: { node?: string } };
@@ -98,7 +102,7 @@ writeFileSync(join(out, CONTRACT_FILE), `${JSON.stringify(contract, null, 2)}\n`
 const files = Object.fromEntries(listFiles(out).map((f) => [f, sha256(readFileSync(join(out, f)))]));
 const manifest: ReleaseManifest = {
   format: RELEASE_FORMAT,
-  source: { repository: application.repository, version: application.version, commit: application.commit },
+  source: { repository: application.repository, version: application.version, commit },
   applicationVersion,
   worker: { mainModule: contract.mainModule, wasmModules },
   files,
@@ -106,5 +110,5 @@ const manifest: ReleaseManifest = {
 writeFileSync(join(out, MANIFEST_FILE), `${JSON.stringify(manifest, null, 2)}\n`);
 
 const release = verifyRelease(out, { source: manifest.source });
-console.log(`Release ${application.version} (${application.commit}) prepared in ${out}: ${Object.keys(files).length} files, digest ${release.digest}`);
+console.log(`Release ${application.version} (${commit}) prepared in ${out}: ${Object.keys(files).length} files, digest ${release.digest}`);
 if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `digest=${release.digest}\n`);

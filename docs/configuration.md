@@ -16,7 +16,7 @@ secrets. Nothing is overridden from another layer, and the kit keeps no Pulumi s
 | `apiVersion` | yes | `deploy.open-artifacts.ai/v1alpha1`. |
 | `application.repository` | yes | GitHub `owner/name` the application is built from. `openartifactsai/open-artifacts`, or your fork. |
 | `application.version` | yes | A release tag, `vX.Y.Z`. `latest`, branch names and short forms are refused. |
-| `application.commit` | yes | The full 40-character SHA the tag points at. The build refuses a mismatch, so a moved tag cannot change what you deploy. |
+| `application.commit` | no (recommended) | The full 40-character SHA the tag points at. When set, the build refuses a tag that points elsewhere, so a moved tag cannot change what you deploy. When left out, the build uses the commit the tag points at when it runs, warns in the run, and records that commit in the release, the stack outputs and the deploy summary. |
 | `provider` | yes | `cloudflare`. |
 | `domains.app.mode` | yes | `workers-dev`: the app is at `https://<workerName>.<subdomain>.workers.dev`. |
 | `domains.content.zone` | yes | Your dedicated zone. Artifacts are at `https://{id}.<zone>`. Must be a different site from the app (always true for a zone you own). |

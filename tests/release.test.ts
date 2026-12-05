@@ -101,6 +101,14 @@ describe('release integrity', () => {
     assert.throws(() => verifyRelease(makeRelease({ applicationVersion: '0.22.0' }), { source: SOURCE }), /does not match tag/);
   });
 
+  it('accepts any built commit when deployment.yaml pins none, but still requires the manifest to name it', () => {
+    const { commit: _unpinned, ...tagOnly } = SOURCE;
+    const built = { ...SOURCE, commit: 'a'.repeat(40) };
+    assert.equal(verifyRelease(makeRelease({ source: built }), { source: tagOnly }).manifest.source.commit, 'a'.repeat(40));
+    assert.throws(() => verifyRelease(makeRelease({ source: { ...SOURCE, version: 'v0.22.0' } }), { source: tagOnly }), /pins "v0.23.0"/);
+    assert.throws(() => verifyRelease(makeRelease({ source: { ...SOURCE, commit: 'main' } }), { source: tagOnly }), /names no source commit/);
+  });
+
   it('refuses tampered, missing and extra files', () => {
     const tampered = makeRelease();
     appendFileSync(join(tampered, 'assets/_open-artifacts/support.js'), '// changed\n');

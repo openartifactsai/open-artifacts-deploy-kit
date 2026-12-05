@@ -4,8 +4,9 @@
 # Every field is described in docs/configuration.md. Secrets never go in this file: they are GitHub Secrets.
 apiVersion: deploy.open-artifacts.ai/v1alpha1
 
-# The application release. Upgrade by changing both lines to another release tag and the commit it points at
-# (docs/upgrades.md). The build refuses a tag that does not point at this commit.
+# The application release: a release tag, and the commit it points at. `commit` is optional but recommended: with it,
+# the build refuses a tag that no longer points at this commit; without it, the build uses whatever the tag points at
+# when it runs. Upgrade by changing both lines (docs/upgrades.md).
 application:
   repository: openartifactsai/open-artifacts
   version: v0.23.0
