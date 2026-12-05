@@ -1,0 +1,52 @@
+# Offline checks for every change: no cloud credentials and no secrets, so it runs on pull requests from forks and in
+# a repository with nothing configured. See docs/development.md for what each step covers.
+name: Validate
+
+on:
+  pull_request:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: validate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup
+        with:
+          pulumi: 'true'
+          npm-cache: 'true'
+
+      - name: Type check
+        run: npm run typecheck
+
+      - name: Validate deployment.yaml (template mode; placeholders allowed)
+        run: npm run validate:config
+
+      - name: Unit, Pulumi mock and workflow security tests
+        run: npm test
+
+      - name: Provider contract tests (real Pulumi engine and Cloudflare provider, offline)
+        run: npm run test:provider
+
+      - name: Lint workflows (actionlint)
+        env:
+          ACTIONLINT_VERSION: 1.7.12
+        run: |
+          base="https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}"
+          archive="actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          curl -fsSLO "${base}/${archive}"
+          echo "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  ${archive}" | sha256sum -c -
+          tar xzf "${archive}" actionlint
+          ./actionlint -color

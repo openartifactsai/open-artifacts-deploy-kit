@@ -1,0 +1,8 @@
+name: open-artifacts
+description: Self-hosted Open Artifacts deployment (see ../README.md)
+runtime:
+  name: nodejs
+  options:
+    packagemanager: npm
+    typescript: false
+main: index.ts

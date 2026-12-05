@@ -1,0 +1,552 @@
+{
+  "steps": [
+    {
+      "op": "create",
+      "urn": "urn:pulumi:offline::open-artifacts::pulumi:pulumi:Stack::open-artifacts-offline",
+      "newState": {
+        "urn": "urn:pulumi:offline::open-artifacts::pulumi:pulumi:Stack::open-artifacts-offline",
+        "custom": false,
+        "type": "pulumi:pulumi:Stack",
+        "sourcePosition": "project:///../node_modules/@pulumi/runtime/stack.ts#39,19",
+        "stackTrace": [
+          {
+            "sourcePosition": "project:///../node_modules/@pulumi/resource.ts#491,28",
+            "module": "@pulumi/pulumi",
+            "origin": "pulumi",
+            "boundary": {
+              "callSite": "project:///../node_modules/@pulumi/runtime/stack.ts#39,19",
+              "kind": "program"
+            }
+          },
+          {
+            "sourcePosition": "project:///../node_modules/@pulumi/resource.ts#1582,9",
+            "module": "@pulumi/pulumi",
+            "origin": "pulumi"
+          },
+          {
+            "sourcePosition": "project:///../node_modules/@pulumi/runtime/stack.ts#59,9",
+            "module": "@pulumi/pulumi",
+            "origin": "pulumi"
+          },
+          {
+            "sourcePosition": "project:///../node_modules/@pulumi/runtime/stack.ts#39,19",
+            "module": "@pulumi/pulumi",
+            "origin": "pulumi"
+          },
+          {
+            "sourcePosition": "project:///../node_modules/@pulumi/cmd/run/run.ts#605,38",
+            "module": "@pulumi/pulumi",
+            "origin": "pulumi"
+          }
+        ]
+      },
+      "detailedDiff": null
+    },
+    {
+      "op": "create",
+      "urn": "urn:pulumi:offline::open-artifacts::cloudflare:index/d1Database:D1Database::database",
+      "provider": "urn:pulumi:offline::open-artifacts::pulumi:providers:cloudflare::default_6_24_0::04da6b54-80e4-46f7-96ec-b56ff0331ba9",
+      "newState": {
+        "urn": "urn:pulumi:offline::open-artifacts::cloudflare:index/d1Database:D1Database::database",
+        "custom": true,
+        "type": "cloudflare:index/d1Database:D1Database",
+        "inputs": {
+          "accountId": "0123456789abcdef0123456789abcdef",
+          "name": "open-artifacts"
+        },
+        "parent": "urn:pulumi:offline::open-artifacts::pulumi:pulumi:Stack::open-artifacts-offline",
+        "protect": true,
+        "provider": "urn:pulumi:offline::open-artifacts::pulumi:providers:cloudflare::default_6_24_0::04da6b54-80e4-46f7-96ec-b56ff0331ba9",
+        "sourcePosition": "project:///cloudflare.ts#53,20",
+        "stackTrace": [
+          {
+            "sourcePosition": "project:///../node_modules/@pulumi/resource.ts#491,28",
+            "module": "@pulumi/pulumi",
+            "origin": "pulumi",
+            "boundary": {
+              "callSite": "project:///cloudflare.ts#53,20",
+              "kind": "program"
+            }
+          },
+          {
+            "sourcePosition": "project:///../node_modules/@pulumi/resource.ts#1436,9",
+            "module": "@pulumi/pulumi",
+            "origin": "pulumi"
+          },
+          {
+            "sourcePosition": "project:///../node_modules/@pulumi/d1database.ts#172,9",
+            "module": "@pulumi/cloudflare"
+          },
+          {
+            "sourcePosition": "project:///cloudflare.ts#53,20",
+            "module": "open-artifacts-deploy"
+          },
+          {
+            "sourcePosition": "project:///index.ts#20,17",
+            "module": "open-artifacts-deploy"
+          },
+          {
+            "module": "node:internal/modules/esm/module_job",
+            "origin": "runtime"
+          },
+          {
+            "module": "node:internal/modules/esm/loader",
+            "origin": "runtime"
+          },
+          {
+            "sourcePosition": "project:///../node_modules/@pulumi/cmd/run/run.ts#527,33",
+            "module": "@pulumi/pulumi",
+            "origin": "pulumi"
+          },
+          {
+            "sourcePosition": "project:///../node_modules/@pulumi/runtime/stack.ts#80,28",
+            "module": "@pulumi/pulumi",
+            "origin": "pulumi"
+          },
+          {
+            "sourcePosition": "project:///../node_modules/@pulumi/resource.ts#1612,22",
+            "module": "@pulumi/pulumi",
+            "origin": "pulumi"
+          }
+        ]
+      },
+      "detailedDiff": null
+    },
+    {
+      "op": "create",
+      "urn": "urn:pulumi:offline::open-artifacts::cloudflare:index/dnsRecord:DnsRecord::content-wildcard",
+      "provider": "urn:pulumi:offline::open-artifacts::pulumi:providers:cloudflare::default_6_24_0::04da6b54-80e4-46f7-96ec-b56ff0331ba9",
+      "newState": {
+        "urn": "urn:pulumi:offline::open-artifacts::cloudflare:index/dnsRecord:DnsRecord::content-wildcard",
+        "custom": true,
+        "type": "cloudflare:index/dnsRecord:DnsRecord",
+        "inputs": {
+          "comment": "Open Artifacts content origin, managed by Pulumi",
+          "content": "100::",
+          "name": "*.example-content.net",
+          "proxied": true,
+          "ttl": 1,
+          "type": "AAAA",
+          "zoneId": "fedcba9876543210fedcba9876543210"
+        },
+        "parent": "urn:pulumi:offline::open-artifacts::pulumi:pulumi:Stack::open-artifacts-offline",
+        "provider": "urn:pulumi:offline::open-artifacts::pulumi:providers:cloudflare::default_6_24_0::04da6b54-80e4-46f7-96ec-b56ff0331ba9",
+        "sourcePosition": "project:///cloudflare.ts#102,15",
+        "stackTrace": [
+          {
+            "sourcePosition": "project:///../node_modules/@pulumi/resource.ts#491,28",
+            "module": "@pulumi/pulumi",
+            "origin": "pulumi",
+            "boundary": {
+              "callSite": "project:///cloudflare.ts#102,15",
+              "kind": "program"
+            }
+          },
+          {
+            "sourcePosition": "project:///../node_modules/@pulumi/resource.ts#1436,9",
+            "module": "@pulumi/pulumi",
+            "origin": "pulumi"
+          },
+          {
+            "sourcePosition": "project:///../node_modules/@pulumi/dnsRecord.ts#230,9",
+            "module": "@pulumi/cloudflare"
+          },
+          {
+            "sourcePosition": "project:///cloudflare.ts#102,15",
+            "module": "open-artifacts-deploy"
+          },
+          {
+            "sourcePosition": "project:///index.ts#20,17",
+            "module": "open-artifacts-deploy"
+          },
+          {
+            "module": "node:internal/modules/esm/module_job",
+            "origin": "runtime"
+          },
+          {
+            "module": "node:internal/modules/esm/loader",
+            "origin": "runtime"
+          },
+          {
+            "sourcePosition": "project:///../node_modules/@pulumi/cmd/run/run.ts#527,33",
+            "module": "@pulumi/pulumi",
+            "origin": "pulumi"
+          },
+          {
+            "sourcePosition": "project:///../node_modules/@pulumi/runtime/stack.ts#80,28",
+            "module": "@pulumi/pulumi",
+            "origin": "pulumi"
+          },
+          {
+            "sourcePosition": "project:///../node_modules/@pulumi/resource.ts#1612,22",
+            "module": "@pulumi/pulumi",
+            "origin": "pulumi"
+          }
+        ]
+      },
+      "detailedDiff": null
+    },
+    {
+      "op": "create",
+      "urn": "urn:pulumi:offline::open-artifacts::cloudflare:index/workersScript:WorkersScript::worker",
+      "provider": "urn:pulumi:offline::open-artifacts::pulumi:providers:cloudflare::default_6_24_0::04da6b54-80e4-46f7-96ec-b56ff0331ba9",
+      "newState": {
+        "urn": "urn:pulumi:offline::open-artifacts::cloudflare:index/workersScript:WorkersScript::worker",
+        "custom": true,
+        "type": "cloudflare:index/workersScript:WorkersScript",
+        "inputs": {
+          "accountId": "0123456789abcdef0123456789abcdef",
+          "assets": {
+            "config": {
+              "headers": "/_open-artifacts/*\n  X-Content-Type-Options: nosniff\n  Origin-Agent-Cluster: ?1\n/_open-artifacts/shell/assets/*\n  Cache-Control: public, max-age=31536000, immutable\n/_open-artifacts/home/assets/*\n  Cache-Control: public, max-age=31536000, immutable\n/_open-artifacts/frame/*\n  Cache-Control: public, max-age=31536000, immutable\n",
+              "htmlHandling": "none",
+              "notFoundHandling": "none",
+              "runWorkerFirst": [
+                "/_open-artifacts/shell/index.html"
+              ]
+            },
+            "directory": "../.release/assets"
+          },
+          "bindings": "[secret]",
+          "compatibilityDate": "2026-11-01",
+          "compatibilityFlags": [
+            "nodejs_compat",
+            "enable_request_signal",
+            "request_signal_passthrough"
+          ],
+          "contentFile": "../.release/worker/worker.js",
+          "contentSha256": "17cea56e3678db0e7b647aef59853cdfb73c47d35f40de325f6286646fefb046",
+          "files": {
+            "sheets.wasm": {
+              "contentFile": "../.release/worker/sheets.wasm",
+              "contentType": "application/wasm"
+            }
+          },
+          "mainModule": "worker.js",
+          "migrations": {
+            "newSqliteClasses": [
+              "ArtifactObject",
+              "SiteHubObject"
+            ],
+            "newTag": "v1"
+          },
+          "scriptName": "open-artifacts"
+        },
+        "parent": "urn:pulumi:offline::open-artifacts::pulumi:pulumi:Stack::open-artifacts-offline",
+        "protect": true,
+        "dependencies": [
+          "urn:pulumi:offline::open-artifacts::cloudflare:index/d1Database:D1Database::database"
+        ],
+        "provider": "urn:pulumi:offline::open-artifacts::pulumi:providers:cloudflare::default_6_24_0::04da6b54-80e4-46f7-96ec-b56ff0331ba9",
+        "propertyDependencies": {
+          "bindings": [
+            "urn:pulumi:offline::open-artifacts::cloudflare:index/d1Database:D1Database::database"
+          ]
+        },
+        "sourcePosition": "project:///cloudflare.ts#66,18",
+        "stackTrace": [
+          {
+            "sourcePosition": "project:///../node_modules/@pulumi/resource.ts#491,28",
+            "module": "@pulumi/pulumi",
+            "origin": "pulumi",
+            "boundary": {
+              "callSite": "project:///cloudflare.ts#66,18",
+              "kind": "program"
+            }
+          },
+          {
+            "sourcePosition": "project:///../node_modules/@pulumi/resource.ts#1436,9",
+            "module": "@pulumi/pulumi",
+            "origin": "pulumi"
+          },
+          {
+            "sourcePosition": "project:///../node_modules/@pulumi/workersScript.ts#482,9",
+            "module": "@pulumi/cloudflare"
+          },
+          {
+            "sourcePosition": "project:///cloudflare.ts#66,18",
+            "module": "open-artifacts-deploy"
+          },
+          {
+            "sourcePosition": "project:///index.ts#20,17",
+            "module": "open-artifacts-deploy"
+          },
+          {
+            "module": "node:internal/modules/esm/module_job",
+            "origin": "runtime"
+          },
+          {
+            "module": "node:internal/modules/esm/loader",
+            "origin": "runtime"
+          },
+          {
+            "sourcePosition": "project:///../node_modules/@pulumi/cmd/run/run.ts#527,33",
+            "module": "@pulumi/pulumi",
+            "origin": "pulumi"
+          },
+          {
+            "sourcePosition": "project:///../node_modules/@pulumi/runtime/stack.ts#80,28",
+            "module": "@pulumi/pulumi",
+            "origin": "pulumi"
+          },
+          {
+            "sourcePosition": "project:///../node_modules/@pulumi/resource.ts#1612,22",
+            "module": "@pulumi/pulumi",
+            "origin": "pulumi"
+          }
+        ]
+      },
+      "detailedDiff": null
+    },
+    {
+      "op": "create",
+      "urn": "urn:pulumi:offline::open-artifacts::cloudflare:index/workersScriptSubdomain:WorkersScriptSubdomain::workers-dev",
+      "provider": "urn:pulumi:offline::open-artifacts::pulumi:providers:cloudflare::default_6_24_0::04da6b54-80e4-46f7-96ec-b56ff0331ba9",
+      "newState": {
+        "urn": "urn:pulumi:offline::open-artifacts::cloudflare:index/workersScriptSubdomain:WorkersScriptSubdomain::workers-dev",
+        "custom": true,
+        "type": "cloudflare:index/workersScriptSubdomain:WorkersScriptSubdomain",
+        "inputs": {
+          "accountId": "0123456789abcdef0123456789abcdef",
+          "enabled": true,
+          "previewsEnabled": false,
+          "scriptName": "open-artifacts"
+        },
+        "parent": "urn:pulumi:offline::open-artifacts::pulumi:pulumi:Stack::open-artifacts-offline",
+        "dependencies": [
+          "urn:pulumi:offline::open-artifacts::cloudflare:index/workersScript:WorkersScript::worker"
+        ],
+        "provider": "urn:pulumi:offline::open-artifacts::pulumi:providers:cloudflare::default_6_24_0::04da6b54-80e4-46f7-96ec-b56ff0331ba9",
+        "propertyDependencies": {
+          "scriptName": [
+            "urn:pulumi:offline::open-artifacts::cloudflare:index/workersScript:WorkersScript::worker"
+          ]
+        },
+        "sourcePosition": "project:///cloudflare.ts#94,22",
+        "stackTrace": [
+          {
+            "sourcePosition": "project:///../node_modules/@pulumi/resource.ts#491,28",
+            "module": "@pulumi/pulumi",
+            "origin": "pulumi",
+            "boundary": {
+              "callSite": "project:///cloudflare.ts#94,22",
+              "kind": "program"
+            }
+          },
+          {
+            "sourcePosition": "project:///../node_modules/@pulumi/resource.ts#1436,9",
+            "module": "@pulumi/pulumi",
+            "origin": "pulumi"
+          },
+          {
+            "sourcePosition": "project:///../node_modules/@pulumi/workersScriptSubdomain.ts#134,9",
+            "module": "@pulumi/cloudflare"
+          },
+          {
+            "sourcePosition": "project:///cloudflare.ts#94,22",
+            "module": "open-artifacts-deploy"
+          },
+          {
+            "sourcePosition": "project:///index.ts#20,17",
+            "module": "open-artifacts-deploy"
+          },
+          {
+            "module": "node:internal/modules/esm/module_job",
+            "origin": "runtime"
+          },
+          {
+            "module": "node:internal/modules/esm/loader",
+            "origin": "runtime"
+          },
+          {
+            "sourcePosition": "project:///../node_modules/@pulumi/cmd/run/run.ts#527,33",
+            "module": "@pulumi/pulumi",
+            "origin": "pulumi"
+          },
+          {
+            "sourcePosition": "project:///../node_modules/@pulumi/runtime/stack.ts#80,28",
+            "module": "@pulumi/pulumi",
+            "origin": "pulumi"
+          },
+          {
+            "sourcePosition": "project:///../node_modules/@pulumi/resource.ts#1612,22",
+            "module": "@pulumi/pulumi",
+            "origin": "pulumi"
+          }
+        ]
+      },
+      "detailedDiff": null
+    },
+    {
+      "op": "create",
+      "urn": "urn:pulumi:offline::open-artifacts::cloudflare:index/workersRoute:WorkersRoute::content-route",
+      "provider": "urn:pulumi:offline::open-artifacts::pulumi:providers:cloudflare::default_6_24_0::04da6b54-80e4-46f7-96ec-b56ff0331ba9",
+      "newState": {
+        "urn": "urn:pulumi:offline::open-artifacts::cloudflare:index/workersRoute:WorkersRoute::content-route",
+        "custom": true,
+        "type": "cloudflare:index/workersRoute:WorkersRoute",
+        "inputs": {
+          "pattern": "*.example-content.net/*",
+          "script": "open-artifacts",
+          "zoneId": "fedcba9876543210fedcba9876543210"
+        },
+        "parent": "urn:pulumi:offline::open-artifacts::pulumi:pulumi:Stack::open-artifacts-offline",
+        "dependencies": [
+          "urn:pulumi:offline::open-artifacts::cloudflare:index/dnsRecord:DnsRecord::content-wildcard",
+          "urn:pulumi:offline::open-artifacts::cloudflare:index/workersScript:WorkersScript::worker"
+        ],
+        "provider": "urn:pulumi:offline::open-artifacts::pulumi:providers:cloudflare::default_6_24_0::04da6b54-80e4-46f7-96ec-b56ff0331ba9",
+        "propertyDependencies": {
+          "script": [
+            "urn:pulumi:offline::open-artifacts::cloudflare:index/workersScript:WorkersScript::worker"
+          ]
+        },
+        "sourcePosition": "project:///cloudflare.ts#111,3",
+        "stackTrace": [
+          {
+            "sourcePosition": "project:///../node_modules/@pulumi/resource.ts#491,28",
+            "module": "@pulumi/pulumi",
+            "origin": "pulumi",
+            "boundary": {
+              "callSite": "project:///cloudflare.ts#111,3",
+              "kind": "program"
+            }
+          },
+          {
+            "sourcePosition": "project:///../node_modules/@pulumi/resource.ts#1436,9",
+            "module": "@pulumi/pulumi",
+            "origin": "pulumi"
+          },
+          {
+            "sourcePosition": "project:///../node_modules/@pulumi/workersRoute.ts#113,9",
+            "module": "@pulumi/cloudflare"
+          },
+          {
+            "sourcePosition": "project:///cloudflare.ts#111,3",
+            "module": "open-artifacts-deploy"
+          },
+          {
+            "sourcePosition": "project:///index.ts#20,17",
+            "module": "open-artifacts-deploy"
+          },
+          {
+            "module": "node:internal/modules/esm/module_job",
+            "origin": "runtime"
+          },
+          {
+            "module": "node:internal/modules/esm/loader",
+            "origin": "runtime"
+          },
+          {
+            "sourcePosition": "project:///../node_modules/@pulumi/cmd/run/run.ts#527,33",
+            "module": "@pulumi/pulumi",
+            "origin": "pulumi"
+          },
+          {
+            "sourcePosition": "project:///../node_modules/@pulumi/runtime/stack.ts#80,28",
+            "module": "@pulumi/pulumi",
+            "origin": "pulumi"
+          },
+          {
+            "sourcePosition": "project:///../node_modules/@pulumi/resource.ts#1612,22",
+            "module": "@pulumi/pulumi",
+            "origin": "pulumi"
+          }
+        ]
+      },
+      "detailedDiff": null
+    },
+    {
+      "op": "create",
+      "urn": "urn:pulumi:offline::open-artifacts::cloudflare:index/workersCronTrigger:WorkersCronTrigger::schedules",
+      "provider": "urn:pulumi:offline::open-artifacts::pulumi:providers:cloudflare::default_6_24_0::04da6b54-80e4-46f7-96ec-b56ff0331ba9",
+      "newState": {
+        "urn": "urn:pulumi:offline::open-artifacts::cloudflare:index/workersCronTrigger:WorkersCronTrigger::schedules",
+        "custom": true,
+        "type": "cloudflare:index/workersCronTrigger:WorkersCronTrigger",
+        "inputs": {
+          "accountId": "0123456789abcdef0123456789abcdef",
+          "schedules": [
+            {
+              "cron": "17 * * * *"
+            }
+          ],
+          "scriptName": "open-artifacts"
+        },
+        "parent": "urn:pulumi:offline::open-artifacts::pulumi:pulumi:Stack::open-artifacts-offline",
+        "dependencies": [
+          "urn:pulumi:offline::open-artifacts::cloudflare:index/workersScript:WorkersScript::worker"
+        ],
+        "provider": "urn:pulumi:offline::open-artifacts::pulumi:providers:cloudflare::default_6_24_0::04da6b54-80e4-46f7-96ec-b56ff0331ba9",
+        "propertyDependencies": {
+          "scriptName": [
+            "urn:pulumi:offline::open-artifacts::cloudflare:index/workersScript:WorkersScript::worker"
+          ]
+        },
+        "sourcePosition": "project:///cloudflare.ts#97,5",
+        "stackTrace": [
+          {
+            "sourcePosition": "project:///../node_modules/@pulumi/resource.ts#491,28",
+            "module": "@pulumi/pulumi",
+            "origin": "pulumi",
+            "boundary": {
+              "callSite": "project:///cloudflare.ts#97,5",
+              "kind": "program"
+            }
+          },
+          {
+            "sourcePosition": "project:///../node_modules/@pulumi/resource.ts#1436,9",
+            "module": "@pulumi/pulumi",
+            "origin": "pulumi"
+          },
+          {
+            "sourcePosition": "project:///../node_modules/@pulumi/workersCronTrigger.ts#127,9",
+            "module": "@pulumi/cloudflare"
+          },
+          {
+            "sourcePosition": "project:///cloudflare.ts#97,5",
+            "module": "open-artifacts-deploy"
+          },
+          {
+            "sourcePosition": "project:///index.ts#20,17",
+            "module": "open-artifacts-deploy"
+          },
+          {
+            "module": "node:internal/modules/esm/module_job",
+            "origin": "runtime"
+          },
+          {
+            "module": "node:internal/modules/esm/loader",
+            "origin": "runtime"
+          },
+          {
+            "sourcePosition": "project:///../node_modules/@pulumi/cmd/run/run.ts#527,33",
+            "module": "@pulumi/pulumi",
+            "origin": "pulumi"
+          },
+          {
+            "sourcePosition": "project:///../node_modules/@pulumi/runtime/stack.ts#80,28",
+            "module": "@pulumi/pulumi",
+            "origin": "pulumi"
+          },
+          {
+            "sourcePosition": "project:///../node_modules/@pulumi/resource.ts#1612,22",
+            "module": "@pulumi/pulumi",
+            "origin": "pulumi"
+          }
+        ]
+      },
+      "detailedDiff": null
+    }
+  ],
+  "diagnostics": [
+    {
+      "urn": "urn:pulumi:offline::open-artifacts::cloudflare:index/workersCronTrigger:WorkersCronTrigger::schedules",
+      "message": "warning: [WARNING] This resource cannot be destroyed from Terraform. If you create this resource, it will be present in the API until manually deleted.: Resource Destruction Considerations\n",
+      "severity": "warning"
+    }
+  ],
+  "changeSummary": {
+    "create": 7
+  }
+}
