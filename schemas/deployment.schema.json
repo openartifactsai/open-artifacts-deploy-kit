@@ -1,0 +1,126 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://github.com/openartifactsai/open-artifacts-self-hosted-deployment-template/schemas/deployment.schema.json",
+  "title": "Open Artifacts deployment",
+  "description": "The declarative configuration of one self-hosted Open Artifacts deployment. Secrets never go here: they are GitHub Secrets (see README.md).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["apiVersion", "application", "provider", "domains", "settings", "cloudflare"],
+  "properties": {
+    "apiVersion": {
+      "description": "The version of this file's format.",
+      "const": "deploy.open-artifacts.ai/v1alpha1"
+    },
+    "application": {
+      "description": "The Open Artifacts release to deploy, pinned to an immutable commit.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["repository", "version", "commit"],
+      "properties": {
+        "repository": {
+          "description": "The GitHub repository the application is built from (owner/name).",
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"
+        },
+        "version": {
+          "description": "A release tag of that repository, such as v0.23.0. The build checks that the tag points at `commit`.",
+          "type": "string",
+          "pattern": "^v[0-9]+\\.[0-9]+\\.[0-9]+$"
+        },
+        "commit": {
+          "description": "The full 40-character commit SHA the tag points at.",
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        }
+      }
+    },
+    "provider": {
+      "description": "Where the deployment runs. Only Cloudflare is implemented.",
+      "const": "cloudflare"
+    },
+    "domains": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["app", "content"],
+      "properties": {
+        "app": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["mode"],
+          "properties": {
+            "mode": {
+              "description": "workers-dev: the app is served at https://<workerName>.<account-subdomain>.workers.dev.",
+              "const": "workers-dev"
+            }
+          }
+        },
+        "content": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["zone"],
+          "properties": {
+            "zone": {
+              "description": "A Cloudflare zone used for nothing else. Each artifact is served at https://{id}.<zone>.",
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      }
+    },
+    "settings": {
+      "description": "Application settings. A setting left out keeps the upstream default (see docs/configuration.md).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["publicAccess"],
+      "properties": {
+        "ownerName": {
+          "description": "OA_OWNER_NAME: the name the owner-key user starts with.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "owners": {
+          "description": "OA_OWNERS: site administrators, by email.",
+          "type": "array",
+          "items": { "type": "string", "pattern": "^[^\\s@,]+@[^\\s@,]+$" },
+          "uniqueItems": true
+        },
+        "signup": {
+          "description": "OA_SIGNUP: who can create an account.",
+          "type": "string",
+          "pattern": "^(owners-only|invite|open|domain:[a-z0-9.-]+)$"
+        },
+        "publicAccess": {
+          "description": "OA_PUBLIC_ACCESS: whether an artifact can be made viewable by anyone with its address. Required, so the choice is explicit.",
+          "type": "boolean"
+        },
+        "linkMaxRole": {
+          "description": "OA_LINK_MAX_ROLE: the highest role a share link can give.",
+          "enum": ["editor", "commenter", "viewer"]
+        },
+        "trashDays": {
+          "description": "OA_TRASH_DAYS: days an artifact stays in the trash before it is deleted for good (0: never).",
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "cloudflare": {
+      "description": "Cloudflare resource names. They are the resources' identity: changing one later is refused, because it would replace the Worker or the database.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["workerName", "databaseName"],
+      "properties": {
+        "workerName": {
+          "type": "string",
+          "pattern": "^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$"
+        },
+        "databaseName": {
+          "type": "string",
+          "pattern": "^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,51 @@
+# Configuration
+
+Everything about a deployment is in `deployment.yaml`, checked against `schemas/deployment.schema.json` and then by
+`src/config.ts`. Unknown fields, wrong types and placeholders (`"<…>"`) are refused before a deploy. Validate locally
+with `node scripts/validate-config.ts --deploy`.
+
+Each setting has one source: this file for configuration, GitHub Variables for where to deploy, GitHub Secrets for
+secrets. Nothing is overridden from another layer, and the kit keeps no Pulumi stack configuration.
+
+## Fields
+
+| Field | Required | Meaning |
+| --- | --- | --- |
+| `apiVersion` | yes | `deploy.open-artifacts.ai/v1alpha1`. |
+| `application.repository` | yes | GitHub `owner/name` the application is built from. `openartifactsai/open-artifacts`, or your fork. |
+| `application.version` | yes | A release tag, `vX.Y.Z`. `latest`, branch names and short forms are refused. |
+| `application.commit` | yes | The full 40-character SHA the tag points at. The build refuses a mismatch, so a moved tag cannot change what you deploy. |
+| `provider` | yes | `cloudflare`. |
+| `domains.app.mode` | yes | `workers-dev`: the app is at `https://<workerName>.<subdomain>.workers.dev`. |
+| `domains.content.zone` | yes | Your dedicated zone. Artifacts are at `https://{id}.<zone>`. Must be a different site from the app (always true for a zone you own). |
+| `settings.publicAccess` | yes | `OA_PUBLIC_ACCESS`. See below. |
+| `settings.ownerName` | no | `OA_OWNER_NAME`, the name the owner-key user starts with (upstream default `Owner`). |
+| `settings.owners` | no | `OA_OWNERS`, site administrators by email. |
+| `settings.signup` | no | `OA_SIGNUP`: `owners-only`, `invite` (upstream default), `domain:<name>` or `open`. |
+| `settings.linkMaxRole` | no | `OA_LINK_MAX_ROLE`: `editor` (upstream default), `commenter` or `viewer`. |
+| `settings.trashDays` | no | `OA_TRASH_DAYS`: days in the trash before deletion for good (upstream default 30; `0` never). |
+| `cloudflare.workerName` | yes | The Worker's name; also the first label of the app's host name. |
+| `cloudflare.databaseName` | yes | The D1 database's name. |
+
+The two `cloudflare` names are the resources' identity. Changing either after the first deploy would replace the
+Worker (and lose every artifact) or the database (and lose the catalog): Pulumi's protection and the plan gate both
+refuse it.
+
+## `publicAccess: false`
+
+Upstream defaults to `true`. This template sets `false` and makes the field required, so the choice is visible. With
+`false` (checked in upstream `packages/host/src/core`): nobody can set an artifact's general access to public (the API
+answers 403), and an artifact that was already public no longer gives anyone view access through that setting. Share
+links, invitations and roles are unaffected. Set `true` if you want artifacts that anyone with the address can view.
+
+## Settings not exposed
+
+Other upstream settings (`OA_PAGE_NETWORK`, `OA_PAGE_CDN_ORIGINS`, `OA_TYPES_PUBLISH`, `OA_SAMPLE`,
+`OA_SAMPLE_ENDPOINTS`, `OA_ROOM_IDLE_CLOSE_MS`, `OA_SSE_HEARTBEAT_MS`, `OA_PLUGINS`) keep their upstream defaults.
+Adding one means a schema field and a line in `src/settings.ts`. `OA_CONTENT_SAME_SITE` and `OA_ALLOW_HTTP` are never
+set: both weaken the security model. `OA_AUTH` is a secret because it holds OAuth client secrets.
+
+## GitHub Variables and Secrets
+
+Listed in the [README](../README.md#github-variables-and-secrets). One optional variable is not there:
+`PULUMI_BACKEND_URL` selects another Pulumi backend ([state-management.md](state-management.md)).

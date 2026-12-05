@@ -1,0 +1,15 @@
+# Updates for the kit's own dependencies. The deployed application version (deployment.yaml) is never bumped
+# automatically: upgrades are a reviewed change (docs/upgrades.md).
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      pulumi:
+        patterns: ['@pulumi/*']
+  - package-ecosystem: github-actions
+    directories: ['/', '/.github/actions/setup']
+    schedule:
+      interval: weekly

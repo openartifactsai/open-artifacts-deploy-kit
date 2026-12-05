@@ -1,0 +1,8 @@
+node_modules/
+# Prepared application release and preflight context: build outputs, never committed.
+.release/
+.deploy/
+# Pulumi stack config files: this kit keeps no stack config in Git (see docs/state-management.md).
+infra/Pulumi.*.yaml
+# Local scratch state for the offline provider contract test.
+.pulumi-local/

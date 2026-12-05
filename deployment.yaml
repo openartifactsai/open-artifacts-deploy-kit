@@ -1,0 +1,35 @@
+# yaml-language-server: $schema=./schemas/deployment.schema.json
+#
+# Your Open Artifacts deployment. Edit this file, commit it, then run the Deploy workflow.
+# Every field is described in docs/configuration.md. Secrets never go in this file: they are GitHub Secrets.
+apiVersion: deploy.open-artifacts.ai/v1alpha1
+
+# The application release. Upgrade by changing both lines to another release tag and the commit it points at
+# (docs/upgrades.md). The build refuses a tag that does not point at this commit.
+application:
+  repository: openartifactsai/open-artifacts
+  version: v0.23.0
+  commit: 985c551ba99cfac6fc1363cec5230aa72c221b58
+
+provider: cloudflare
+
+domains:
+  # The app (sign-in, home page, APIs, remote MCP) is served at https://<workerName>.<your-account>.workers.dev.
+  app:
+    mode: workers-dev
+  # Artifacts are served at https://{id}.<zone>. Use a zone on your Cloudflare account that serves nothing else:
+  # the Worker takes every subdomain of it. Deploys are refused until you replace the placeholder.
+  content:
+    zone: "<your-content-zone>"
+
+settings:
+  ownerName: Owner
+  signup: invite
+  # Upstream allows public artifacts by default; this template does not. Set true to let people make an artifact
+  # viewable by anyone with its address.
+  publicAccess: false
+
+# These names are the resources' identity. Do not change them after the first deploy.
+cloudflare:
+  workerName: open-artifacts
+  databaseName: open-artifacts

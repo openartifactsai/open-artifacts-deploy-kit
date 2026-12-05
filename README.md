@@ -1,0 +1,169 @@
+# Open Artifacts Deploy
+
+Deploy your own [Open Artifacts](https://github.com/openartifactsai/open-artifacts) instance on your own Cloudflare
+account, from your own GitHub repository, without giving up ownership of your artifacts, infrastructure or data.
+
+This repository is a GitHub template. You make a copy, edit one file (`deployment.yaml`), set a few GitHub Variables
+and Secrets, and run the **Deploy** workflow. The workflow builds the Open Artifacts release you pinned, checks the
+plan, creates or updates the Cloudflare resources with [Pulumi](https://www.pulumi.com/), and checks that the site
+answers. Upgrading later is changing the pinned version and running Deploy again.
+
+## Why this template
+
+- **Your accounts.** The Worker, the database, the domain and the deployment history live in your accounts.
+- **Pinned and verified.** The application is built from a release tag and the exact commit it points at. The
+  build and the deploy are separate jobs, and the deploy refuses a release whose digest changed in between.
+- **Protected data.** The database and the Worker (which holds every artifact) are protected from deletion and
+  replacement. Every deploy is checked against a plan gate that refuses deletes, replacements, unsafe Durable Object
+  migrations and taking over resources it did not create.
+- **Separate sites.** The app and the artifacts are served on different sites, as Open Artifacts requires.
+
+## Support status
+
+| Target | Status |
+| --- | --- |
+| Cloudflare (Workers, D1, Durable Objects), app on `workers.dev`, artifacts on a dedicated zone | Implemented. Checked offline: unit tests, Pulumi mock tests and the real Cloudflare provider planning offline. **Not yet deployed to a real account by this kit**: see [Live validation](docs/development.md#live-acceptance-runbook). |
+| App on your own domain, Cloudflare Access, one domain for both | Not implemented. |
+| AWS, Azure, Google Cloud | Not implemented. |
+
+## Prerequisites
+
+1. **A Cloudflare account** on Workers Paid (USD 5 a month). Workers Free allows 10 ms of CPU per request, which
+   Open Artifacts often exceeds ([upstream costs](https://github.com/openartifactsai/open-artifacts/blob/main/deploy/cloudflare/README.md#costs)).
+2. **A workers.dev subdomain** on that account: open *Workers & Pages* in the Cloudflare dashboard once and choose one.
+   The app will be at `https://open-artifacts.<your-subdomain>.workers.dev`.
+3. **A domain used for nothing else**, added to that Cloudflare account as an active zone, for example
+   `example-content.net`. Each artifact is served at `https://<id>.example-content.net`, and the Worker takes every
+   subdomain of it. The deploy refuses a zone that already has records or Worker routes under its apex.
+4. **A Pulumi Cloud account** (the free tier works) to keep the deployment state. See
+   [docs/state-management.md](docs/state-management.md) for what it stores and the alternatives.
+
+## Quickstart
+
+1. Click **Use this template** and create your repository (private is fine).
+2. Edit `deployment.yaml`: set `domains.content.zone` to your dedicated zone. Review `settings`. Commit.
+3. In your repository, *Settings > Environments*, create an environment named **`production`**. Add the Variables and
+   Secrets below to it.
+4. *Actions > Deploy > Run workflow*, with **initialize_stack** checked. This first run creates the Pulumi stack.
+5. When it finishes, the run summary shows your app URL. Sign in at `<app URL>/auth/sign-in` with your owner key.
+
+Run **Preview** first if you want to see the plan without changing anything; it needs the stack, so on a new
+repository run Deploy once (step 4).
+
+## GitHub Variables and Secrets
+
+Put them on the `production` environment and restrict that environment to the `main` branch (*Deployment branches*);
+add required reviewers if your plan offers them. Repository-level secrets also work, but then anyone with write
+access can run the workflows with them from any branch.
+
+| Variable | Example | What |
+| --- | --- | --- |
+| `CLOUDFLARE_ACCOUNT_ID` | `0123456789abcdef0123456789abcdef` | Dashboard, *Account home*, Account ID. |
+| `PULUMI_STACK` | `my-org/open-artifacts/production` | The stack: your Pulumi organization (or user name), the project `open-artifacts`, a stack name. |
+
+| Secret | How to make it | What |
+| --- | --- | --- |
+| `CLOUDFLARE_API_TOKEN` | See below | Deploys the resources. |
+| `PULUMI_ACCESS_TOKEN` | Pulumi Cloud, *Access tokens* | Reads and writes the deployment state. |
+| `OA_SIGNING_KEYS` | `openssl rand -base64 48` | Signs page and link tokens. Keep it: changing it signs everyone out. |
+| `OA_OWNER_KEY` | `openssl rand -base64 32` | The owner's sign-in key. Keep a copy: you sign in with it. |
+| `OA_AUTH` | optional, JSON | Other sign-in methods (GitHub, OIDC); see [Sign-in with GitHub or an OIDC provider](#sign-in-with-github-or-an-oidc-provider). |
+
+The kit never generates, rotates or prints these. Rotating one is a separate, deliberate step
+([docs/upgrades.md](docs/upgrades.md#rotating-secrets)).
+
+### Cloudflare API token
+
+Create a **custom API token** (*My Profile > API Tokens > Create Token > Custom token*; never the Global API Key) with:
+
+| Scope | Permission | Used for |
+| --- | --- | --- |
+| Account (your account only) | Workers Scripts: Edit | The Worker, its assets, cron trigger and workers.dev address; reading the workers.dev subdomain and existing Workers |
+| Account (your account only) | D1: Edit | The database |
+| Zone (your content zone only) | Zone: Read | Finding the zone |
+| Zone (your content zone only) | DNS: Edit | The wildcard DNS record |
+| Zone (your content zone only) | Workers Routes: Edit | The wildcard route |
+
+Restrict *Account Resources* to your account and *Zone Resources* to the content zone. These are derived from the API
+calls the kit makes; they have not yet been confirmed on a live account (a missing permission fails preflight or the
+apply with a 403 that names the call).
+
+## Deploy
+
+*Actions > Deploy > Run workflow*. The run builds the pinned release (no secrets in that job), verifies it, runs
+read-only checks against your account, previews, checks the plan, applies it and smoke-tests the site. The summary
+shows the version, commit, URLs, stack and health result. Leave **initialize_stack** unchecked after the first deploy,
+so a mistyped `PULUMI_STACK` fails instead of creating a second deployment.
+
+## Sign-in with GitHub or an OIDC provider
+
+By default only the owner signs in, with the owner key. To let other people sign in with GitHub, Google or your
+company's SSO (Okta, Keycloak, Microsoft Entra and other OIDC providers), Open Artifacts acts as the OAuth client.
+Nothing is configured on Cloudflare for this.
+
+1. Register an OAuth application with the provider. The callback URL is on the app URL
+   (`https://<workerName>.<your-subdomain>.workers.dev`, shown in the run summary):
+   - GitHub: an *OAuth App* (not a GitHub App), callback `<app URL>/auth/github/callback`.
+   - OIDC: callback `<app URL>/auth/oidc:<id>/callback`, where `<id>` is the `id` you give it in step 2.
+2. Set the Secret `OA_AUTH` on the `production` environment, as one line of JSON. GitHub next to the owner key:
+
+   ```json
+   [{"kind":"owner-key"},{"kind":"github","clientId":"Iv1.…","clientSecret":"…"}]
+   ```
+
+   Google next to the owner key:
+
+   ```json
+   [{"kind":"owner-key"},{"kind":"oidc","id":"google","name":"Google","issuer":"https://accounts.google.com","clientId":"….apps.googleusercontent.com","clientSecret":"GOCSPX-…"}]
+   ```
+
+   Other OIDC providers take the same shape with their own `issuer`; add `"scopes":["openid","email","profile","groups"]`
+   to use group claims. All fields: [upstream sign-in settings](https://github.com/openartifactsai/open-artifacts/blob/main/packages/host/README.md#sign-in).
+3. In `deployment.yaml`, decide who gets an account: `settings.owners` lists the administrators' emails, and
+   `settings.signup` is `invite` (people something was shared with), `domain:<your-domain>` or `open`. Only verified
+   emails count.
+4. Run Deploy. The plan shows one update of `worker` (its secret bindings) and nothing else.
+
+`OA_OWNER_KEY` stays required while `owner-key` is in `OA_AUTH`. Without it, the owner signs in through the provider:
+put your own email in `settings.owners` first, or nobody can administer the site.
+
+Cloudflare Access as a sign-in method is supported upstream but not by this kit: the Access application would be
+configured by hand, and its path rules have not been tried with an app on `workers.dev`.
+
+## Upgrade
+
+Change `application.version` and `application.commit` in `deployment.yaml` to a newer release tag and the commit it
+points at, commit, and run Deploy. Data stays: the catalog migrates itself on the first request, and the Worker keeps
+its Durable Objects. Read [docs/upgrades.md](docs/upgrades.md) before upgrading, especially about rollbacks.
+
+To find a release's commit: `git ls-remote https://github.com/openartifactsai/open-artifacts refs/tags/v0.23.0
+'refs/tags/v0.23.0^{}'`. For an annotated tag, take the `^{}` line.
+
+## Troubleshooting
+
+| Symptom | Cause and fix |
+| --- | --- |
+| `domains.content.zone: replace the placeholder` | Set your zone in `deployment.yaml`. |
+| `Tag vX points at …, but deployment.yaml pins …` | The commit does not match the tag: copy it from `git ls-remote` as above. |
+| `Stack … does not exist or cannot be read` | First deploy: check **initialize_stack**. Otherwise check `PULUMI_STACK` and `PULUMI_ACCESS_TOKEN`. |
+| `This account has no workers.dev subdomain yet` | Open *Workers & Pages* in the dashboard once. |
+| `Zone … is not on this Cloudflare account` or a 403 | The zone name, the account ID or the token's permissions (table above). |
+| `the content zone already has DNS records under its apex` | The zone is in use. Use a dedicated zone, or remove those records if they are not needed. |
+| `a Worker / D1 database with this name already exists` | Something already uses `cloudflare.workerName` / `databaseName`. Pick other names, or remove the old resource yourself. The kit never takes over or deletes resources it did not create. |
+| `The stack belongs to another deployment` | `PULUMI_STACK` points at another deployment's stack. |
+| Plan check `Refused` | The change would delete, replace or take over something. See [docs/recovery.md](docs/recovery.md). |
+| Smoke test fails right after the first deploy | A new workers.dev name or DNS record can take a few minutes; run Deploy again. It replaces nothing; the second deploy makes one expected update of the Worker (its Durable Object migration input is cleared). |
+
+## Documentation
+
+- [Architecture](docs/architecture.md): boundaries, distribution, lifecycle, security model
+- [Cloudflare](docs/cloudflare.md): resources, ownership, provider findings
+- [Configuration](docs/configuration.md): every field of `deployment.yaml`
+- [State management](docs/state-management.md): Pulumi state, backends, stacks
+- [Upgrades and rollbacks](docs/upgrades.md) and [Recovery](docs/recovery.md)
+- [Development](docs/development.md): tests, and the live acceptance runbook
+- [ADR 0001](docs/adr/0001-deployment-architecture.md): the deployment architecture and the evidence behind it
+
+## License
+
+Apache License 2.0, as Open Artifacts. See [LICENSE](LICENSE).

@@ -1,0 +1,29 @@
+name: Set up the deployment kit
+description: Node.js, the kit's locked dependencies (install scripts off) and, when asked, the Pulumi CLI.
+inputs:
+  pulumi:
+    description: Install the Pulumi CLI too.
+    required: false
+    default: 'false'
+  npm-cache:
+    description: >-
+      Restore and save the npm cache. Off by default: the pipeline's build job runs untrusted upstream install scripts,
+      which could poison a cache entry the deploy job (which has secrets) would restore.
+    required: false
+    default: 'false'
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        # Exact, so the upstream build is reproducible; Dependabot does not bump it: update it with the Pulumi CLI pin.
+        node-version: 24.23.0
+        cache: ${{ inputs.npm-cache == 'true' && 'npm' || '' }}
+        package-manager-cache: false
+    - name: Install dependencies
+      shell: bash
+      run: npm ci --ignore-scripts --no-audit --no-fund
+    - if: inputs.pulumi == 'true'
+      uses: pulumi/actions@0ce33695f880624d4f27bd6db25e680c7df4d551 # v7.2.0
+      with:
+        pulumi-version: 3.279.0

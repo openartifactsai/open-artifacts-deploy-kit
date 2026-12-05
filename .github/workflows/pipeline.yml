@@ -1,0 +1,161 @@
+# The deployment pipeline shared by preview.yml (apply: false) and deploy.yml (apply: true).
+#
+# Two jobs with a hard boundary: `build` compiles the pinned upstream release with no secrets and no environment, and
+# hands over the release folder plus its SHA-256 digest; `deploy` gets the secrets (from the GitHub Environment
+# `production`) and refuses a release whose digest differs. Secrets are set per step, only where they are used.
+name: Pipeline
+
+on:
+  workflow_call:
+    inputs:
+      apply:
+        description: Apply the plan (deploy). False runs everything up to the plan check (preview).
+        type: boolean
+        required: true
+      initialize_stack:
+        description: Create the Pulumi stack if it does not exist.
+        type: boolean
+        required: true
+
+permissions: {}
+
+jobs:
+  build:
+    name: Build release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    outputs:
+      digest: ${{ steps.release.outputs.digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup
+
+      - name: Validate deployment.yaml
+        run: node scripts/validate-config.ts --deploy
+
+      - name: Build the pinned upstream release
+        id: release
+        run: node scripts/prepare-release.ts --out .release
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-${{ github.run_id }}-${{ github.run_attempt }}
+          path: .release/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
+
+  deploy:
+    name: ${{ inputs.apply && 'Deploy' || 'Preview' }}
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    environment: production
+    # One run at a time per stack, and a running deploy is never cancelled for a newer one. (GitHub keeps at most one
+    # run waiting per group: a newer run replaces a waiting one, never a running one.)
+    concurrency:
+      group: pulumi-${{ vars.PULUMI_STACK }}
+      cancel-in-progress: false
+    env:
+      PULUMI_STACK: ${{ vars.PULUMI_STACK }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      PULUMI_BACKEND_URL: ${{ vars.PULUMI_BACKEND_URL }}
+      PULUMI_SKIP_UPDATE_CHECK: 'true'
+      RELEASE_DIGEST: ${{ needs.build.outputs.digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup
+        with:
+          pulumi: 'true'
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-${{ github.run_id }}-${{ github.run_attempt }}
+          path: .release
+
+      - name: Verify the release
+        run: node scripts/verify-release.ts --dir .release --digest "$RELEASE_DIGEST"
+
+      - name: Select the Pulumi stack
+        env:
+          PULUMI_ACCESS_TOKEN: ${{ secrets.PULUMI_ACCESS_TOKEN }}
+          INITIALIZE_STACK: ${{ inputs.initialize_stack }}
+        run: |
+          if [ -z "$PULUMI_STACK" ]; then
+            echo "::error::Set the GitHub Variable PULUMI_STACK, such as my-org/open-artifacts/production."
+            exit 1
+          fi
+          if pulumi stack select --cwd infra --stack "$PULUMI_STACK" --non-interactive; then
+            echo "Using stack $PULUMI_STACK."
+          elif [ "$INITIALIZE_STACK" = "true" ]; then
+            pulumi stack init --cwd infra "$PULUMI_STACK" --non-interactive
+            echo "Created stack $PULUMI_STACK."
+          else
+            echo "::error::Stack $PULUMI_STACK does not exist or cannot be read. For a first deploy, run Deploy with initialize_stack checked. Otherwise check PULUMI_STACK and PULUMI_ACCESS_TOKEN."
+            exit 1
+          fi
+          mkdir -p .deploy
+          pulumi stack output --cwd infra --stack "$PULUMI_STACK" --json > .deploy/stack-outputs.json
+
+      - name: Preflight (read-only checks on the Cloudflare account)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: node scripts/preflight.ts --stack-outputs .deploy/stack-outputs.json
+
+      - name: Preview and plan check
+        env:
+          PULUMI_ACCESS_TOKEN: ${{ secrets.PULUMI_ACCESS_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          OA_SIGNING_KEYS: ${{ secrets.OA_SIGNING_KEYS }}
+          OA_OWNER_KEY: ${{ secrets.OA_OWNER_KEY }}
+          OA_AUTH: ${{ secrets.OA_AUTH }}
+          OA_RELEASE_DIGEST: ${{ needs.build.outputs.digest }}
+        run: |
+          set +e
+          pulumi preview --cwd infra --stack "$PULUMI_STACK" --json --non-interactive > .deploy/preview.json
+          preview=$?
+          set -e
+          node scripts/check-plan.ts --preview .deploy/preview.json
+          if [ "$preview" -ne 0 ]; then
+            echo "::error::pulumi preview failed (see its diagnostics above)."
+            exit "$preview"
+          fi
+
+      - name: Apply
+        if: inputs.apply
+        env:
+          PULUMI_ACCESS_TOKEN: ${{ secrets.PULUMI_ACCESS_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          OA_SIGNING_KEYS: ${{ secrets.OA_SIGNING_KEYS }}
+          OA_OWNER_KEY: ${{ secrets.OA_OWNER_KEY }}
+          OA_AUTH: ${{ secrets.OA_AUTH }}
+          OA_RELEASE_DIGEST: ${{ needs.build.outputs.digest }}
+        run: pulumi up --cwd infra --stack "$PULUMI_STACK" --yes --non-interactive --suppress-outputs
+
+      - name: Smoke test and summary
+        if: inputs.apply
+        env:
+          PULUMI_ACCESS_TOKEN: ${{ secrets.PULUMI_ACCESS_TOKEN }}
+        run: |
+          pulumi stack output --cwd infra --stack "$PULUMI_STACK" --json > .deploy/stack-outputs.json
+          node scripts/smoke-test.ts --outputs .deploy/stack-outputs.json
+
+      - name: Failure summary
+        if: failure()
+        run: |
+          {
+            echo "## Open Artifacts ${{ inputs.apply && 'deployment' || 'preview' }} failed"
+            echo
+            echo "Stack: \`${PULUMI_STACK}\`. The database and the Worker are protected: Pulumi cannot delete or replace them."
+            echo "Read the failed step's log, fix the cause, and run the workflow again. docs/recovery.md lists common failures."
+          } >> "$GITHUB_STEP_SUMMARY"

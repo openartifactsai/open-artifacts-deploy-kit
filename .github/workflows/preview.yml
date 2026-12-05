@@ -1,0 +1,18 @@
+# Shows what a deploy would change, without changing anything: builds the pinned release, runs preflight, a Pulumi
+# preview and the plan check. Started by hand by someone with write access; never by a pull request.
+name: Preview
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  preview:
+    uses: ./.github/workflows/pipeline.yml
+    permissions:
+      contents: read
+    with:
+      apply: false
+      initialize_stack: false
+    secrets: inherit
