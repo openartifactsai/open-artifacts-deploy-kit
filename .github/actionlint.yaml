@@ -1,0 +1,6 @@
+# actionlint 1.7.12 does not know job.workflow_repository and job.workflow_sha, which GitHub sets in a called workflow
+# (verified on a live run, ADR 0002). Only those two properties are exempted.
+paths:
+  .github/workflows/**/*.yml:
+    ignore:
+      - 'property "workflow_(repository|sha)" is not defined in object type'

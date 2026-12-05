@@ -4,12 +4,12 @@
 
 | Path | What |
 | --- | --- |
-| `deployment.yaml`, `schemas/` | The configuration and its JSON Schema. |
+| `examples/deployment.yaml`, `schemas/` | The example configuration (kept in step with the template's) and its JSON Schema. |
 | `src/` | Shared logic: configuration, origins, secrets, upstream contract, release, migrations, preflight, plan gate. |
 | `infra/` | The Pulumi project (`Pulumi.yaml`) and program; `cloudflare.ts` declares the resources. |
 | `scripts/` | Command-line steps the workflows run: validate, prepare and verify the release, preflight, check the plan, smoke test. |
 | `tests/` | Offline tests (`*.test.ts`) and provider contract tests (`provider/`). |
-| `.github/` | Workflows, the shared setup action, Dependabot. |
+| `.github/` | The reusable workflows (`pipeline.yml`, `config-check.yml`), the kit's CI (`validate.yml`), the shared setup action, Dependabot. |
 
 TypeScript runs directly on Node.js 24 (type stripping): no build step, `tsc` only type-checks. Use only erasable
 syntax (no `enum`, no parameter properties) and `.ts` import extensions.
@@ -19,16 +19,17 @@ syntax (no `enum`, no parameter properties) and `.ts` import extensions.
 ```bash
 npm ci
 npm run typecheck              # tsc, strict
-npm run validate:config        # deployment.yaml in template mode (placeholders allowed)
+npm run validate:config        # examples/deployment.yaml in template mode (placeholders allowed)
 npm test                       # offline: unit, Pulumi mocks, workflow security
 npm run test:provider          # needs the Pulumi CLI; downloads the Cloudflare provider plugin
-node scripts/prepare-release.ts   # builds the pinned upstream release into .release/ (network, a few minutes)
+node scripts/prepare-release.ts   # builds the release pinned in $OA_DEPLOYMENT_FILE (default: the example) into .release/
 ```
 
 ## Test layers
 
 | Layer | What it proves | What it cannot |
 | --- | --- | --- |
+| Kit CI (`validate.yml`, on GitHub) | The `config-check.yml` job calls the reusable workflow the way a deployment repository does: the kit's self-checkout at `job.workflow_sha` | Secrets, environments, a real deploy |
 | Offline (`npm test`) | Configuration rules, origin isolation, secret handling, the contract mapping against the real upstream `wrangler.jsonc`, release integrity, migration selection, the plan gate against real and deliberately dangerous plans, the resource graph (Pulumi mocks), workflow security properties | Anything about the provider or Cloudflare |
 | Provider contract (`npm run test:provider`) | The real Pulumi engine and Cloudflare provider accept the program's inputs (schema, read-only fields, validators); protection and replacement behave as the gate expects | Anything the Cloudflare API decides at apply time |
 | Live acceptance (runbook below) | That it works | Nothing, but it needs an account and costs money |
@@ -37,9 +38,9 @@ None of the offline layers is evidence that a deploy works. Treat "all tests pas
 
 ## Live acceptance runbook
 
-Run on a dedicated Cloudflare account (Workers Paid), a dedicated zone, a fresh repository from the template and a
-fresh Pulumi stack. Record each step's result and the run URL. Steps 1 to 9 are the release gate for marking the
-Cloudflare target as live-verified.
+Run on a dedicated Cloudflare account (Workers Free, the plan users start on), a dedicated zone, a fresh repository from
+the template whose workflows pin the kit commit under test, and a fresh Pulumi stack. Record each step's result and the
+run URL. Steps 1 to 9 are the release gate for marking the Cloudflare target as live-verified.
 
 1. **Fresh deploy.** Run Deploy with `initialize_stack`. Expect: build, verify, preflight (Worker and database "not
    created yet"), plan check with 7 creates and no refusal, apply, smoke test passed. Check the Cloudflare dashboard:
@@ -65,8 +66,13 @@ Cloudflare target as live-verified.
    and run Preview: the DNS record and route replacement are refused.
 10. **Failed deploy recovery.** Revoke the Cloudflare token's DNS permission and run Deploy with a change: the run
     fails, nothing is deleted; restore the permission, run Deploy: it completes.
-11. **Takeover refusal.** On a fresh stack with `workerName` set to an existing unrelated Worker, Deploy is refused by
+11. **Kit update.** Change the pinned kit SHA to a newer commit in the three workflows and run Preview: the run's
+    summary and `kit/` checkout show the new commit; nothing is replaced. Check whether Dependabot opens this change.
+12. **Takeover refusal.** On a fresh stack with `workerName` set to an existing unrelated Worker, Deploy is refused by
     the plan check.
+
+On Workers Free, record every Error 1102 (CPU) with the action that caused it: these are the measurements upstream
+lacks, and they decide whether the kit must recommend Workers Paid.
 
 Also confirm the API token permission list in the README (step 1 with exactly those permissions) and that the smoke
 test's content-host check passes on a zone with Universal SSL only.

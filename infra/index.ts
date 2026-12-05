@@ -11,7 +11,7 @@ import { verifyRelease } from '../src/release.ts';
 import { readAppSecrets } from '../src/secrets.ts';
 import { deployCloudflare } from './cloudflare.ts';
 
-const config = loadDeployment(process.env.OA_DEPLOYMENT_FILE || undefined, 'deploy');
+const config = loadDeployment(undefined, 'deploy');
 const release = verifyRelease(process.env.OA_RELEASE_DIR || join(REPO_ROOT, '.release'), {
   source: config.application,
   ...(process.env.OA_RELEASE_DIGEST ? { digest: process.env.OA_RELEASE_DIGEST } : {}),

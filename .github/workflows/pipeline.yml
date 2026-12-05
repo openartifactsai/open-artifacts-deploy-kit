@@ -1,8 +1,15 @@
-# The deployment pipeline shared by preview.yml (apply: false) and deploy.yml (apply: true).
+# The deployment pipeline, called from a user's repository (made from the template) by its Deploy (apply: true) and
+# Preview (apply: false) workflows, pinned to a commit of this repository:
+#
+#   uses: <owner>/<this-repo>/.github/workflows/pipeline.yml@<commit SHA>
+#
+# Inside a called workflow, `github.*` and a plain checkout are the caller's. The kit checks itself out at
+# job.workflow_repository@job.workflow_sha, the exact commit the caller pinned, under kit/; the caller's repository
+# (its deployment.yaml) goes under site/. Local actions are therefore ./kit/... paths.
 #
 # Two jobs with a hard boundary: `build` compiles the pinned upstream release with no secrets and no environment, and
-# hands over the release folder plus its SHA-256 digest; `deploy` gets the secrets (from the GitHub Environment
-# `production`) and refuses a release whose digest differs. Secrets are set per step, only where they are used.
+# hands over the release folder plus its SHA-256 digest; `deploy` gets the secrets (from the caller's GitHub
+# Environment `production`) and refuses a release whose digest differs. Secrets are set per step, only where used.
 name: Pipeline
 
 on:
@@ -13,7 +20,7 @@ on:
         type: boolean
         required: true
       initialize_stack:
-        description: Create the Pulumi stack if it does not exist.
+        description: Create the Pulumi stack if it does not exist. Honoured only on a manual (workflow_dispatch) run.
         type: boolean
         required: true
 
@@ -26,14 +33,43 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: read
+    defaults:
+      run:
+        working-directory: kit
+    env:
+      OA_DEPLOYMENT_FILE: ${{ github.workspace }}/site/deployment.yaml
     outputs:
       digest: ${{ steps.release.outputs.digest }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # The caller decides its triggers; the kit refuses the ones that run code a pull request controls. `deploy`
+      # needs this job, so nothing with secrets runs after a refusal.
+      - name: Check the triggering event
+        working-directory: .
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          case "$EVENT" in
+            workflow_dispatch|push) echo "Triggered by $EVENT." ;;
+            *) echo "::error::The pipeline runs only from workflow_dispatch or push, not $EVENT."; exit 1 ;;
+          esac
+
+      - name: Check out the kit at the pinned commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: kit
           persist-credentials: false
 
-      - uses: ./.github/actions/setup
+      - name: Check out the deployment configuration
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: site
+          persist-credentials: false
+
+      - uses: ./kit/.github/actions/setup
+        with:
+          working-directory: kit
 
       - name: Validate deployment.yaml
         run: node scripts/validate-config.ts --deploy
@@ -45,7 +81,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-${{ github.run_id }}-${{ github.run_attempt }}
-          path: .release/
+          path: kit/.release/
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 1
@@ -63,25 +99,40 @@ jobs:
     concurrency:
       group: pulumi-${{ vars.PULUMI_STACK }}
       cancel-in-progress: false
+    defaults:
+      run:
+        working-directory: kit
     env:
       PULUMI_STACK: ${{ vars.PULUMI_STACK }}
       CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
       PULUMI_BACKEND_URL: ${{ vars.PULUMI_BACKEND_URL }}
       PULUMI_SKIP_UPDATE_CHECK: 'true'
       RELEASE_DIGEST: ${{ needs.build.outputs.digest }}
+      OA_DEPLOYMENT_FILE: ${{ github.workspace }}/site/deployment.yaml
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check out the kit at the pinned commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: kit
           persist-credentials: false
 
-      - uses: ./.github/actions/setup
+      - name: Check out the deployment configuration
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          path: site
+          persist-credentials: false
+
+      - uses: ./kit/.github/actions/setup
+        with:
+          working-directory: kit
           pulumi: 'true'
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: release-${{ github.run_id }}-${{ github.run_attempt }}
-          path: .release
+          path: kit/.release
 
       - name: Verify the release
         run: node scripts/verify-release.ts --dir .release --digest "$RELEASE_DIGEST"
@@ -89,7 +140,8 @@ jobs:
       - name: Select the Pulumi stack
         env:
           PULUMI_ACCESS_TOKEN: ${{ secrets.PULUMI_ACCESS_TOKEN }}
-          INITIALIZE_STACK: ${{ inputs.initialize_stack }}
+          # A stack is created only by a person on a manual run, whatever the caller passes on other events.
+          INITIALIZE_STACK: ${{ inputs.initialize_stack && github.event_name == 'workflow_dispatch' }}
         run: |
           if [ -z "$PULUMI_STACK" ]; then
             echo "::error::Set the GitHub Variable PULUMI_STACK, such as my-org/open-artifacts/production."
@@ -152,10 +204,13 @@ jobs:
 
       - name: Failure summary
         if: failure()
+        working-directory: .
+        env:
+          RECOVERY: ${{ github.server_url }}/${{ job.workflow_repository }}/blob/${{ job.workflow_sha }}/docs/recovery.md
         run: |
           {
             echo "## Open Artifacts ${{ inputs.apply && 'deployment' || 'preview' }} failed"
             echo
             echo "Stack: \`${PULUMI_STACK}\`. The database and the Worker are protected: Pulumi cannot delete or replace them."
-            echo "Read the failed step's log, fix the cause, and run the workflow again. docs/recovery.md lists common failures."
+            echo "Read the failed step's log, fix the cause, and run the workflow again. Common failures: ${RECOVERY}"
           } >> "$GITHUB_STEP_SUMMARY"

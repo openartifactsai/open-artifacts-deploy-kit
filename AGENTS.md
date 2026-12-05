@@ -2,17 +2,21 @@
 
 ## Project
 
-A GitHub template that deploys a self-hosted Open Artifacts instance (upstream: `openartifactsai/open-artifacts`) to
-Cloudflare with Pulumi and GitHub Actions. Architecture and decisions: `docs/architecture.md`,
-`docs/adr/0001-deployment-architecture.md`.
+The deployment kit for self-hosted Open Artifacts (upstream: `openartifactsai/open-artifacts`) on Cloudflare, with
+Pulumi and GitHub Actions. Users don't copy it: their repository, made from the template
+`openartifactsai/open-artifacts-cloudflare-deploy`, calls this kit's reusable workflows pinned to a commit SHA.
+Architecture and decisions: `docs/architecture.md`, `docs/adr/0001-deployment-architecture.md`,
+`docs/adr/0002-reusable-workflow-distribution.md`.
 
 ## Repository map
 
-- `deployment.yaml` + `schemas/deployment.schema.json`: the user's configuration and its schema.
+- `examples/deployment.yaml` + `schemas/deployment.schema.json`: the example configuration and its schema. Keep the
+  example in step with the template's `deployment.yaml`.
 - `src/`: shared logic (config, origins, secrets, upstream contract, release, migrations, preflight, plan gate).
 - `infra/`: the Pulumi project; `infra/cloudflare.ts` declares every resource.
 - `scripts/`: workflow steps. `tests/`: offline tests; `tests/provider/`: provider contract tests.
-- `.github/workflows/`: `validate.yml`, `preview.yml` and `deploy.yml` (both call `pipeline.yml`).
+- `.github/workflows/`: `pipeline.yml` and `config-check.yml` are reusable workflows called from users' repositories;
+  `validate.yml` is the kit's own CI.
 
 ## Commands
 
@@ -33,6 +37,9 @@ npm run test:provider          # needs the Pulumi CLI
   settings into this repository.
 - App and content origins stay on different sites. Never set `OA_CONTENT_SAME_SITE` or `OA_ALLOW_HTTP`.
 - Only `dist/site` is deployed; `dist/rooms` (the rooms test Worker) never is.
+- Reusable workflows check the kit out at `job.workflow_repository`@`job.workflow_sha` and use local actions only
+  under `./kit/`; a plain `./` path or checkout is the caller's repository. Safety checks belong in the kit, not in the
+  template's workflows, which users can edit.
 - Greenfield only: never take over, import or delete resources the stack did not create.
 
 ## Security

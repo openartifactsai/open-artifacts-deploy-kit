@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import { parse } from 'yaml';
-import { ConfigError, DEFAULT_DEPLOYMENT_FILE, loadDeployment, validateDeployment } from '../src/config.ts';
+import { ConfigError, EXAMPLE_DEPLOYMENT_FILE, loadDeployment, validateDeployment } from '../src/config.ts';
 import { validConfig, writeYaml } from './helpers.ts';
 
 function problemsOf(fn: () => unknown): string[] {
@@ -23,15 +23,15 @@ function withChange(change: (c: Record<string, any>) => void): Record<string, an
 
 describe('deployment.yaml', () => {
   it('the committed template passes static validation but is refused for a deploy until its placeholder is replaced', () => {
-    const config = loadDeployment(DEFAULT_DEPLOYMENT_FILE, 'template');
+    const config = loadDeployment(EXAMPLE_DEPLOYMENT_FILE, 'template');
     assert.equal(config.provider, 'cloudflare');
     assert.equal(config.settings.publicAccess, false);
-    const problems = problemsOf(() => loadDeployment(DEFAULT_DEPLOYMENT_FILE, 'deploy'));
+    const problems = problemsOf(() => loadDeployment(EXAMPLE_DEPLOYMENT_FILE, 'deploy'));
     assert.deepEqual(problems, ['domains.content.zone: replace the placeholder before deploying']);
   });
 
   it('the committed template pins the release tag to a full commit SHA', () => {
-    const document = parse(readFileSync(DEFAULT_DEPLOYMENT_FILE, 'utf8'));
+    const document = parse(readFileSync(EXAMPLE_DEPLOYMENT_FILE, 'utf8'));
     assert.match(document.application.commit, /^[0-9a-f]{40}$/);
     assert.match(document.application.version, /^v\d+\.\d+\.\d+$/);
   });

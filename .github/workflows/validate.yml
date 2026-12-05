@@ -1,5 +1,6 @@
-# Offline checks for every change: no cloud credentials and no secrets, so it runs on pull requests from forks and in
-# a repository with nothing configured. See docs/development.md for what each step covers.
+# The kit's own offline checks for every change: no cloud credentials and no secrets, so it runs on pull requests from
+# forks. See docs/development.md for what each step covers. The config-check job calls the reusable workflow the way a
+# deployment repository does, which exercises the kit's self-checkout at job.workflow_sha.
 name: Validate
 
 on:
@@ -31,7 +32,7 @@ jobs:
       - name: Type check
         run: npm run typecheck
 
-      - name: Validate deployment.yaml (template mode; placeholders allowed)
+      - name: Validate examples/deployment.yaml (template mode; placeholders allowed)
         run: npm run validate:config
 
       - name: Unit, Pulumi mock and workflow security tests
@@ -50,3 +51,10 @@ jobs:
           echo "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  ${archive}" | sha256sum -c -
           tar xzf "${archive}" actionlint
           ./actionlint -color
+
+  config-check:
+    uses: ./.github/workflows/config-check.yml
+    permissions:
+      contents: read
+    with:
+      deployment-file: examples/deployment.yaml

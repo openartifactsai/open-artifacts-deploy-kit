@@ -30,7 +30,7 @@ the account's workers.dev subdomain, the zone itself.
 - The content zone is active on the account and has no DNS records below its apex (records at the apex, such as MX
   or TXT, are fine) and no Worker routes.
 - No Worker named `cloudflare.workerName` and no D1 database named `cloudflare.databaseName` exist.
-- Workers Paid is recommended; see the upstream cost notes.
+- Workers Free is enough to start; see the plan limits in the [README](../README.md#prerequisites).
 
 Universal SSL covers `<zone>` and its first-level subdomains, which includes `{id}.<zone>`, so no extra certificate
 is needed. A deeper content origin (`{id}.content.<zone>`) is not supported by this kit for that reason.

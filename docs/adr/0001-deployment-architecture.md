@@ -1,6 +1,7 @@
 # ADR 0001: Deployment architecture and the Cloudflare feasibility spike
 
-- Status: accepted
+- Status: accepted. Distribution as a template that users copy is superseded by
+  [ADR 0002](0002-reusable-workflow-distribution.md).
 - Date: 2026-12-05
 - Written after the bootstrap implementation, from the evidence gathered while building it.
 

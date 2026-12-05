@@ -18,3 +18,5 @@ protected stateful resources and a plan gate against destructive changes.
 - Put the secrets on a GitHub Environment restricted to `main`, with required reviewers if your plan supports them.
 - Keep `OA_OWNER_KEY` and `OA_SIGNING_KEYS` somewhere safe besides GitHub: GitHub Secrets cannot be read back.
 - Use a content zone that serves nothing else.
+- Call the kit by commit SHA only (the template does), and read the kit's release notes before changing that SHA: the
+  kit's code runs with your deployment's secrets.

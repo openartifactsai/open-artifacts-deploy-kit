@@ -1,0 +1,48 @@
+# Offline check of a deployment repository's deployment.yaml against the pinned kit's schema and rules, for its pull
+# requests. No secrets, no environment: placeholders are allowed (template mode); Deploy refuses them.
+#
+#   uses: <owner>/<this-repo>/.github/workflows/config-check.yml@<commit SHA>
+name: Config check
+
+on:
+  workflow_call:
+    inputs:
+      deployment-file:
+        description: Path of deployment.yaml in the calling repository.
+        type: string
+        required: false
+        default: deployment.yaml
+
+permissions: {}
+
+jobs:
+  check:
+    name: Check deployment.yaml
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Check out the kit at the pinned commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: kit
+          persist-credentials: false
+
+      - name: Check out the deployment configuration
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: site
+          persist-credentials: false
+
+      - uses: ./kit/.github/actions/setup
+        with:
+          working-directory: kit
+
+      - name: Validate deployment.yaml (template mode)
+        working-directory: kit
+        env:
+          DEPLOYMENT_FILE: ${{ github.workspace }}/site/${{ inputs.deployment-file }}
+        run: node scripts/validate-config.ts --file "$DEPLOYMENT_FILE"

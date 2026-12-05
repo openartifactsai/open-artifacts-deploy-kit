@@ -11,6 +11,10 @@ inputs:
       which could poison a cache entry the deploy job (which has secrets) would restore.
     required: false
     default: 'false'
+  working-directory:
+    description: Where the kit is checked out (the reusable workflows check it out under kit/).
+    required: false
+    default: .
 runs:
   using: composite
   steps:
@@ -19,9 +23,11 @@ runs:
         # Exact, so the upstream build is reproducible; Dependabot does not bump it: update it with the Pulumi CLI pin.
         node-version: 24.23.0
         cache: ${{ inputs.npm-cache == 'true' && 'npm' || '' }}
+        cache-dependency-path: ${{ inputs.working-directory }}/package-lock.json
         package-manager-cache: false
     - name: Install dependencies
       shell: bash
+      working-directory: ${{ inputs.working-directory }}
       run: npm ci --ignore-scripts --no-audit --no-fund
     - if: inputs.pulumi == 'true'
       uses: pulumi/actions@0ce33695f880624d4f27bd6db25e680c7df4d551 # v7.2.0

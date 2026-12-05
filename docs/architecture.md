@@ -8,12 +8,18 @@ system as built.
 | Repository | Owns |
 | --- | --- |
 | `openartifactsai/open-artifacts` (upstream) | The application, its build, and its Cloudflare runtime contract (`deploy/cloudflare/wrangler.jsonc`). Never modified by this kit. |
-| This template | The deployment kit: configuration schema, release preparation, the Pulumi program, preflight, the plan gate, smoke tests, workflows. Versioned on its own (`package.json` `version`). |
-| A user's copy of the template | Their `deployment.yaml`, their GitHub Variables and Secrets, and the workflow runs. |
+| This repository (the kit) | Configuration schema, release preparation, the Pulumi program, preflight, the plan gate, smoke tests, and the reusable workflows `pipeline.yml` and `config-check.yml`. Versioned on its own (`package.json` `version`, release tags). |
+| `openartifactsai/open-artifacts-cloudflare-deploy` (the template) | A starting point only: an example `deployment.yaml`, three workflows of a few lines that call the kit pinned to a commit SHA, and Dependabot configuration. |
+| A user's deployment repository, made from the template | Their `deployment.yaml`, the kit commit they pinned, their GitHub Variables and Secrets, and the workflow runs. |
 
-The application version (`application.version` in `deployment.yaml`) and the kit version are independent: a kit
-update does not change the deployed application, and an application upgrade does not need a kit update unless
-upstream changed its Cloudflare contract.
+The application version (`application.version` in `deployment.yaml`) and the kit version (the commit SHA in the
+user's workflows) are independent: a kit update does not change the deployed application, and an application upgrade
+does not need a kit update unless upstream changed its Cloudflare contract.
+
+Inside a called workflow, `github.*` and a plain checkout describe the user's repository. Each kit job checks the kit
+out at `job.workflow_repository` and `job.workflow_sha`, the commit the user pinned, under `kit/`, and the user's
+repository under `site/`; `OA_DEPLOYMENT_FILE` points the kit at `site/deployment.yaml`. See
+[ADR 0002](adr/0002-reusable-workflow-distribution.md).
 
 ## Three lifecycles
 
@@ -28,7 +34,7 @@ Pulumi state records which Cloudflare resources exist and their settings. It is 
 ## Application distribution
 
 ```text
-deployment.yaml (repository, tag, commit)
+deployment.yaml (repository, tag, commit), kit checked out at the pinned commit
    │
    ▼  build job: no secrets, no environment
 git fetch <commit>; check tag → commit; npm ci + build (root, deploy/cloudflare)
@@ -74,6 +80,9 @@ Validate config → build release → verify release → select stack (create on
 - **Secrets.** GitHub Secrets → step environment → `secret_text` bindings marked Pulumi secrets (encrypted in state,
   `[secret]` in previews). Never in `deployment.yaml`, outputs, summaries or the release. Never generated or rotated by
   a deploy.
+- **Kit pinning.** The user's workflows call the kit by commit SHA, and the kit runs from exactly that commit, so kit
+  code changes reach a deployment only through a reviewed change of that SHA. The pipeline refuses events other than
+  `workflow_dispatch` and `push`, and creates a stack only on a manual run, whatever the calling workflow passes.
 - **Build isolation.** The upstream build (npm install scripts included) runs in a job with no secrets, no environment
   and a read-only token; `prepare-release.ts` also strips credential-like variables from the upstream commands. The
   deploy job installs the kit's own dependencies with install scripts off.

@@ -15,5 +15,9 @@ review the Node.js pin there.
 Bumping `@pulumi/cloudflare`: re-run the provider contract tests, re-record `tests/fixtures/preview-create.json`
 (`tests/fixtures/README.md`), and check whether the migration workaround in `src/migrations.ts` is still needed.
 
-Moving `deployment.yaml` to a new upstream release: verify the tag's commit, add the release's `wrangler.jsonc`
-fixtures, and run `node scripts/prepare-release.ts` once.
+Moving `examples/deployment.yaml` to a new upstream release: verify the tag's commit, add the release's
+`wrangler.jsonc` fixtures, run `node scripts/prepare-release.ts` once, and make the same change in the template
+repository.
+
+Releasing the kit: tag the commit (`vX.Y.Z`), write release notes that say whether `deployment.yaml` or the required
+Variables and Secrets change, then point the template's three workflows at the new commit SHA.
