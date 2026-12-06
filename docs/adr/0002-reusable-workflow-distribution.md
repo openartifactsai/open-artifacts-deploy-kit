@@ -28,8 +28,11 @@ Dependabot configuration for `github-actions`.
 - **Safety checks live in the kit, not in the caller's workflows**, because users can edit theirs. The pipeline
   refuses events other than `workflow_dispatch` and `push` before any job with secrets runs, and creates a Pulumi stack
   only when `initialize_stack` is set on a `workflow_dispatch` run.
-- **Secrets stay where they were.** The kit's deploy job declares `environment: production`; the variables and
-  secrets come from the caller's environment. The caller passes `secrets: inherit`.
+- **The caller passes each secret by name.** `pipeline.yml` declares the five secrets it reads under
+  `on.workflow_call.secrets`, and the template's workflows pass each one (`NAME: ${{ secrets.NAME }}`). The deploy job
+  declares `environment: production`, so a secret the user keeps on that environment still reaches it when passed by
+  name. Variables need nothing: `vars` in the called job are the caller's. (This replaces `secrets: inherit`; see
+  Correction below.)
 - **Users pin a SHA, never a branch or tag.** The kit runs with the deployment's Cloudflare and Pulumi credentials.
 
 ## Evidence
@@ -44,7 +47,18 @@ probe reusable workflow from another repository, once by SHA and once by branch:
 | `github.workflow_sha`, `github.sha`, `github.repository` | the caller's | same | The `github` context describes the caller |
 | OIDC `job_workflow_sha` | the kit commit | same | Agrees; not needed |
 | `actions/checkout` without `repository` | the caller's repository | same | Kit code needs its own checkout |
-| Caller environment `production` secret and variable, `environment:` on the called job, `secrets: inherit` | received | received | No change to where users put secrets |
+| Caller environment `production` secret and variable, `environment:` on the called job, `secrets: inherit` | received | received | Holds only when caller and kit have the same owner (see Correction) |
+
+## Correction (2026-12-06)
+
+Both spike repositories belonged to one personal account. The first live deploy from a user's repository
+(`iceboundrock/oa-cf-demo`, private, GitHub Free, run 47585759527) called the kit in `openartifactsai` with
+`secrets: inherit`. The repository variables arrived; every secret arrived empty, and the run stopped at
+`pulumi stack select` with "PULUMI_ACCESS_TOKEN must be set". GitHub documents the limit: `inherit` passes secrets
+"across repositories within the same organization" or "across organizations within the same enterprise"
+(workflow syntax, `jobs.<job_id>.secrets.inherit`, read 2026-12-06). A user's repository is never in the kit's
+organization, so callers must name each secret. GitHub's `required: true` checks only that the caller names a secret,
+not that it has a value, so the deploy job's first step stops with the names of any required secret that arrived empty.
 
 GitHub's documentation states the remaining facts used here: a private repository may call a reusable workflow in a
 public repository, and Dependabot updates the references of called reusable workflows.
