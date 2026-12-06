@@ -108,10 +108,9 @@ Add *Workers Scripts* twice, once with Read and once with Edit. In the first liv
 every run.
 
 Restrict *Account Resources* to your account and *Zone Resources* to the content zone (and the app's zone with
-`domains.app`). The permissions for `domains.app` follow upstream's guide and have not been confirmed on a live account
-yet. These are derived from the API
-calls the kit makes; the full set has not yet been confirmed on a live account (a missing permission fails preflight
-or the apply with a 403 that names the call).
+`domains.app`). This set is derived from the API calls the kit makes, and deployed on a live account on 2026-12-06,
+with the app on workers.dev and on a host name of its own. Whether each permission is the least that works has not
+been tried one by one; a missing permission fails preflight or the apply with a 403 that names the call.
 
 ## Deploy
 
