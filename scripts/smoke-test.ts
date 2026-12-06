@@ -1,9 +1,10 @@
 // Checks a deployed site from outside, then writes the deployment summary (stdout and the GitHub step summary).
 // Reads the stack's outputs (`pulumi stack output --json`); none of them is secret.
 //
-//   node scripts/smoke-test.ts --outputs .deploy/stack-outputs.json [--timeout 300]
+//   node scripts/smoke-test.ts --outputs .deploy/stack-outputs.json [--timeout 900]
 //
-// Checks, each retried until the timeout (a new workers.dev name, DNS record or route can take a while to answer):
+// Checks, each retried until the timeout (a new workers.dev name, DNS record or route can take a while to answer, and a
+// new Custom Domain's certificate took five minutes on a live account):
 //   1. the app's health check answers 200 with the deployed version (the Worker runs, its settings parse, D1 answers);
 //   2. the same health check through a content host (the wildcard DNS record, the route and the certificate work);
 //   3. a content host does not serve the app (origin isolation: the Worker refuses app routes there);
@@ -12,7 +13,7 @@
 import { appendFileSync, readFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 
-const { values } = parseArgs({ options: { outputs: { type: 'string' }, timeout: { type: 'string', default: '300' } } });
+const { values } = parseArgs({ options: { outputs: { type: 'string' }, timeout: { type: 'string', default: '900' } } });
 if (!values.outputs) {
   console.error('--outputs is required.');
   process.exit(1);

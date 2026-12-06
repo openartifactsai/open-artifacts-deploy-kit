@@ -28,7 +28,7 @@ changing one commit SHA, which Dependabot proposes as a pull request
 | Target | Status |
 | --- | --- |
 | Cloudflare (Workers, D1, Durable Objects), app on `workers.dev`, artifacts on a dedicated zone | Implemented. Deployed to a real account on 2026-12-06 (kit v0.3.0, Workers Free): deploy and smoke test passed, Desktop linked and published. Not yet run live: a repeat deploy, an upgrade, removal. |
-| App on a host name of your own (`domains.app`, a Custom Domain), artifacts on a dedicated zone | Implemented. Checked offline: unit tests, Pulumi mock tests and the real Cloudflare provider planning offline. **Not yet deployed to a real account.** |
+| App on a host name of your own (`domains.app`, a Custom Domain), artifacts on a dedicated zone | Implemented. Deployed to a real account on 2026-12-06 by switching a running workers.dev deployment: preview showed one create and two updates, deploy and smoke test passed, workers.dev answers 404. Not yet run live: a first deploy straight onto a host name, an apex host name. |
 | Cloudflare Access, one domain for both (`OA_CONTENT_SAME_SITE`) | Not implemented. |
 | AWS, Azure, Google Cloud | Not implemented. |
 
@@ -186,7 +186,7 @@ To find a release's commit: `git ls-remote https://github.com/openartifactsai/op
 | Plan check `Refused` | The change would delete, replace or take over something. See [docs/recovery.md](docs/recovery.md). |
 | Error 1102 "Worker exceeded resource limits" | A request needed more CPU than the plan allows (10 ms on Workers Free). Moving the account to Workers Paid raises it; the deployment itself does not change. Please report which action it was. |
 | Error 1027 | The Workers Free daily request limit (100,000, reset at 00:00 UTC). |
-| Smoke test fails right after the first deploy | A new workers.dev name or DNS record can take a few minutes; run Deploy again. It replaces nothing; the second deploy makes one expected update of the Worker (its Durable Object migration input is cleared). |
+| Smoke test fails right after the first deploy | A new workers.dev name or DNS record can take a few minutes, and a new Custom Domain's certificate took five; the smoke test waits up to 15 minutes. If it still fails, run Deploy again. It replaces nothing; the second deploy makes one expected update of the Worker (its Durable Object migration input is cleared). |
 
 ## Documentation
 

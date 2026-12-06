@@ -1,6 +1,7 @@
 // The Cloudflare module's resource graph, with Pulumi mocks: what is declared, with which inputs, and what is secret.
 // Mocks prove the program's intent, not the provider's behaviour: tests/provider.test.ts runs the real provider.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import * as pulumi from '@pulumi/pulumi';
 import { deployCloudflare, type DeploymentOutputs } from '../infra/cloudflare.ts';
@@ -152,6 +153,13 @@ describe('Cloudflare resource graph', () => {
     assert.equal(vars.OA_APP_ORIGIN, 'https://artifacts.example.com');
     assert.equal(vars.OA_CONTENT_ORIGIN, 'https://{id}.example-content.net');
     assert.ok(!('OA_CONTENT_SAME_SITE' in vars));
+  });
+
+  it('exports every output as a stack output, so the smoke test and the summary see it', async () => {
+    const { outputs } = await run();
+    const exported = [...readFileSync(new URL('../infra/index.ts', import.meta.url), 'utf8').matchAll(/^export const (\w+) = outputs\.(\w+);$/gm)];
+    assert.ok(exported.every(([, name, key]) => name === key), 'an export renames its output');
+    assert.deepEqual(exported.map(([, name]) => name).sort(), Object.keys(outputs).sort());
   });
 
   it('refuses an app host name without the zone preflight found', async () => {

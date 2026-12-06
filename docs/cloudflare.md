@@ -38,8 +38,9 @@ the account's workers.dev subdomain, the content zone itself, the app's zone and
 
 Universal SSL covers `<zone>` and its first-level subdomains, which includes `{id}.<zone>`, so no extra certificate
 is needed. A deeper content origin (`{id}.content.<zone>`) is not supported by this kit for that reason. The app's
-Custom Domain gets its own certificate from Cloudflare, at any depth (Cloudflare's documentation; not yet seen on a
-live account).
+Custom Domain gets its own certificate from Cloudflare, at any depth. On a live account (2026-12-06) it was issued by
+Google Trust Services for the zone apex, the host name and `*.<host name>`, about five minutes after the deploy; the app
+answered only once it was there.
 
 ## Provider findings that shape the code
 
