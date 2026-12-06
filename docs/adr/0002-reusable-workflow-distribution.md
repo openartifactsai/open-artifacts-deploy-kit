@@ -51,9 +51,8 @@ probe reusable workflow from another repository, once by SHA and once by branch:
 
 ## Correction (2026-12-06)
 
-Both spike repositories belonged to one personal account. The first live deploy from a user's repository
-(`iceboundrock/oa-cf-demo`, private, GitHub Free, run 47585759527) called the kit in `openartifactsai` with
-`secrets: inherit`. The repository variables arrived; every secret arrived empty, and the run stopped at
+Both spike repositories belonged to one personal account. The first live deploy from a user's repository (a private
+repository on GitHub Free, in a personal account) called the kit in `openartifactsai` with `secrets: inherit`. The repository variables arrived; every secret arrived empty, and the run stopped at
 `pulumi stack select` with "PULUMI_ACCESS_TOKEN must be set". GitHub documents the limit: `inherit` passes secrets
 "across repositories within the same organization" or "across organizations within the same enterprise"
 (workflow syntax, `jobs.<job_id>.secrets.inherit`, read 2026-12-06). A user's repository is never in the kit's
