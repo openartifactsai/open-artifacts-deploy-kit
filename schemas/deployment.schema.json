@@ -5,7 +5,14 @@
   "description": "The declarative configuration of one self-hosted Open Artifacts deployment. Secrets never go here: they are GitHub Secrets (see README.md).",
   "type": "object",
   "additionalProperties": false,
-  "required": ["apiVersion", "application", "provider", "domains", "settings", "cloudflare"],
+  "required": [
+    "apiVersion",
+    "application",
+    "provider",
+    "domains",
+    "settings",
+    "cloudflare"
+  ],
   "properties": {
     "apiVersion": {
       "description": "The version of this file's format.",
@@ -15,7 +22,10 @@
       "description": "The Open Artifacts release to deploy: a release tag, and optionally the commit it must point at.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["repository", "version"],
+      "required": [
+        "repository",
+        "version"
+      ],
       "properties": {
         "repository": {
           "description": "The GitHub repository the application is built from (owner/name).",
@@ -41,38 +51,30 @@
     "domains": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["app", "content"],
+      "required": [
+        "content"
+      ],
       "properties": {
         "app": {
-          "type": "object",
-          "additionalProperties": false,
-          "required": ["mode"],
-          "properties": {
-            "mode": {
-              "description": "workers-dev: the app is served at https://<workerName>.<account-subdomain>.workers.dev.",
-              "const": "workers-dev"
-            }
-          }
+          "description": "Optional. The app's host name, such as artifacts.example.com or example.com: sign-in, the home page, the Shell, sharing. It becomes a Worker Custom Domain, and the workers.dev address is turned off. Its zone must be on the same Cloudflare account; other names of that zone are untouched. It must not be on the content zone's site. Left out, the app is at https://<workerName>.<account-subdomain>.workers.dev.",
+          "type": "string",
+          "minLength": 1
         },
         "content": {
-          "type": "object",
-          "additionalProperties": false,
-          "required": ["zone"],
-          "properties": {
-            "zone": {
-              "description": "A Cloudflare zone used for nothing else. Each artifact is served at https://{id}.<zone>.",
-              "type": "string",
-              "minLength": 1
-            }
-          }
+          "description": "A Cloudflare zone used for nothing else, such as example-content.net. Each artifact is served at https://{id}.<zone>; the kit takes every name under it (a wildcard record and route).",
+          "type": "string",
+          "minLength": 1
         }
-      }
+      },
+      "description": "Where the site answers. The app and the content must be on different registrable domains (sites)."
     },
     "settings": {
       "description": "Application settings. A setting left out keeps the upstream default (see docs/configuration.md).",
       "type": "object",
       "additionalProperties": false,
-      "required": ["publicAccess"],
+      "required": [
+        "publicAccess"
+      ],
       "properties": {
         "ownerName": {
           "description": "OA_OWNER_NAME: the name the owner-key user starts with.",
@@ -83,7 +85,10 @@
         "owners": {
           "description": "OA_OWNERS: site administrators, by email.",
           "type": "array",
-          "items": { "type": "string", "pattern": "^[^\\s@,]+@[^\\s@,]+$" },
+          "items": {
+            "type": "string",
+            "pattern": "^[^\\s@,]+@[^\\s@,]+$"
+          },
           "uniqueItems": true
         },
         "signup": {
@@ -97,7 +102,11 @@
         },
         "linkMaxRole": {
           "description": "OA_LINK_MAX_ROLE: the highest role a share link can give.",
-          "enum": ["editor", "commenter", "viewer"]
+          "enum": [
+            "editor",
+            "commenter",
+            "viewer"
+          ]
         },
         "trashDays": {
           "description": "OA_TRASH_DAYS: days an artifact stays in the trash before it is deleted for good (0: never).",
@@ -110,7 +119,10 @@
       "description": "Cloudflare resource names. They are the resources' identity: changing one later is refused, because it would replace the Worker or the database.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["workerName", "databaseName"],
+      "required": [
+        "workerName",
+        "databaseName"
+      ],
       "properties": {
         "workerName": {
           "type": "string",

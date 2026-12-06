@@ -22,6 +22,7 @@ const outputs = deployCloudflare({ config, release, context, secrets: readAppSec
 export const appUrl = outputs.appUrl;
 export const contentOrigin = outputs.contentOrigin;
 export const healthCheckUrl = outputs.healthCheckUrl;
+export const disabledWorkersDevUrl = outputs.disabledWorkersDevUrl;
 export const applicationVersion = outputs.applicationVersion;
 export const sourceCommit = outputs.sourceCommit;
 export const releaseDigest = outputs.releaseDigest;

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { deriveOrigins, siteOf } from '../src/origins.ts';
+import { deriveOrigins, siteOf, zoneCandidates } from '../src/origins.ts';
 import { applicationVars } from '../src/settings.ts';
 import { validConfig } from './helpers.ts';
 
@@ -26,6 +26,27 @@ describe('origin security', () => {
     assert.throws(() => deriveOrigins({ workerName: 'oa', accountSubdomain: 'acme', contentZone: 'workers.dev' }), /public suffix/);
     assert.throws(() => deriveOrigins({ workerName: 'oa', accountSubdomain: 'acme', contentZone: '*.example.net' }), /not a domain name/);
     assert.throws(() => deriveOrigins({ workerName: 'oa', accountSubdomain: 'bad_name', contentZone: 'example.net' }), /not valid/);
+  });
+
+  it('serves the app on its own host name when domains.app is set, with no workers.dev subdomain needed', () => {
+    assert.deepEqual(deriveOrigins({ workerName: 'oa', accountSubdomain: null, contentZone: 'example-content.net', appHostname: 'artifacts.example.com' }), {
+      app: 'https://artifacts.example.com',
+      content: 'https://{id}.example-content.net',
+    });
+    assert.equal(deriveOrigins({ workerName: 'oa', accountSubdomain: 'acme', contentZone: 'example-content.net', appHostname: 'example.com' }).app, 'https://example.com');
+    assert.throws(() => deriveOrigins({ workerName: 'oa', accountSubdomain: null, contentZone: 'example-content.net' }), /no workers.dev subdomain/);
+  });
+
+  it('refuses an app host name on the content site, whatever its depth or form', () => {
+    for (const appHostname of ['app.example-content.net', 'example-content.net', 'x.y.example-content.net']) {
+      assert.throws(() => deriveOrigins({ workerName: 'oa', accountSubdomain: 'acme', contentZone: 'example-content.net', appHostname }), /same site/, appHostname);
+    }
+  });
+
+  it('lists the zones that could hold a host name, from the name itself up to its site', () => {
+    assert.deepEqual(zoneCandidates('artifacts.example.com'), ['artifacts.example.com', 'example.com']);
+    assert.deepEqual(zoneCandidates('example.com'), ['example.com']);
+    assert.deepEqual(zoneCandidates('a.b.example.co.uk'), ['a.b.example.co.uk', 'b.example.co.uk', 'example.co.uk']);
   });
 
   it('puts {id} exactly once, at the start of the content host', () => {

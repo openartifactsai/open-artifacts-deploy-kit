@@ -81,6 +81,22 @@ describe('Cloudflare provider contract (offline)', () => {
     assert.deepEqual(checkPlan(plan, context.inventory, upstreamContract()).violations, []);
   });
 
+  it('plans an app on a Custom Domain of its own zone, with workers.dev turned off', () => {
+    const withApp = join(work, 'with-app.yaml');
+    writeFileSync(withApp, deploymentYaml.replace('  # app: artifacts.example.com', '  app: artifacts.example.com'));
+    const appContext = { ...context, appZone: { id: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', name: 'example.com' } };
+    const appContextFile = join(work, 'context-app.json');
+    writeFileSync(appContextFile, JSON.stringify(appContext));
+    const { status, plan, stderr, raw } = preview({ OA_DEPLOYMENT_FILE: withApp, OA_DEPLOY_CONTEXT: appContextFile });
+    assert.equal(status, 0, stderr + raw.slice(0, 2000));
+    const domain = plan.steps!.find((s) => s.newState?.type === TYPES.customDomain);
+    assert.equal(domain?.op, 'create');
+    assert.equal(domain!.newState!.inputs!.hostname, 'artifacts.example.com');
+    assert.equal(domain!.newState!.inputs!.zoneId, appContext.appZone.id);
+    assert.equal(plan.steps!.find((s) => s.newState?.type === TYPES.workersDev)!.newState!.inputs!.enabled, false);
+    assert.deepEqual(checkPlan(plan, appContext.inventory, upstreamContract()).violations, []);
+  });
+
   it('refuses to rename the database: the provider replaces it, protect stops the preview, the gate refuses the plan', () => {
     // A stack that already manages the database, as after a first deploy.
     const exported = JSON.parse(pulumi(['stack', 'export', '--stack', stack]).stdout);

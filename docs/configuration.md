@@ -18,8 +18,15 @@ secrets. Nothing is overridden from another layer, and the kit keeps no Pulumi s
 | `application.version` | yes | A release tag, `vX.Y.Z`. `latest`, branch names and short forms are refused. |
 | `application.commit` | no (recommended) | The full 40-character SHA the tag points at. When set, the build refuses a tag that points elsewhere, so a moved tag cannot change what you deploy. When left out, the build uses the commit the tag points at when it runs, warns in the run, and records that commit in the release, the stack outputs and the deploy summary. |
 | `provider` | yes | `cloudflare`. |
-| `domains.app.mode` | yes | `workers-dev`: the app is at `https://<workerName>.<subdomain>.workers.dev`. |
-| `domains.content.zone` | yes | Your dedicated zone. Artifacts are at `https://{id}.<zone>`. Must be a different site from the app (always true for a zone you own). |
+| `domains.content` | yes | Your dedicated zone, such as `example-content.net`. Artifacts are at `https://{id}.<zone>`; the kit takes every name under it. |
+| `domains.app` | no | The app's host name, such as `artifacts.example.com`, or a zone apex such as `example.com`. It becomes a Worker Custom Domain on that zone, which must be on the same Cloudflare account; other names of the zone are untouched, but the name itself must have no A, AAAA or CNAME record. The workers.dev address is turned off. It must be on another registrable domain than `domains.content`. Left out, the app is at `https://<workerName>.<subdomain>.workers.dev`. |
+
+`domains.app` can be added to a running deployment: the next deploy adds the Custom Domain and turns workers.dev off,
+so links and Desktop connections made with the workers.dev address stop working. Removing it again deletes the Custom
+Domain, which the plan check refuses: that needs a manual operation ([recovery.md](recovery.md)).
+
+Until kit v0.3.0, `domains` was `app: {mode: workers-dev}` and `content: {zone: <zone>}`. Write
+`content: <zone>` and drop `app` (or set it to your host name).
 | `settings.publicAccess` | yes | `OA_PUBLIC_ACCESS`. See below. |
 | `settings.ownerName` | no | `OA_OWNER_NAME`, the name the owner-key user starts with (upstream default `Owner`). |
 | `settings.owners` | no | `OA_OWNERS`, site administrators by email. |

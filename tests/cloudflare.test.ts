@@ -1,6 +1,7 @@
 // The Cloudflare module's resource graph, with Pulumi mocks: what is declared, with which inputs, and what is secret.
 // Mocks prove the program's intent, not the provider's behaviour: tests/provider.test.ts runs the real provider.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import * as pulumi from '@pulumi/pulumi';
 import { deployCloudflare, type DeploymentOutputs } from '../infra/cloudflare.ts';
@@ -16,7 +17,7 @@ interface Registered {
   inputs: Record<string, any>;
 }
 
-async function run(contextOverrides: Parameters<typeof validContext>[0] = {}): Promise<{ resources: Registered[]; outputs: DeploymentOutputs }> {
+async function run(contextOverrides: Parameters<typeof validContext>[0] = {}, app?: string): Promise<{ resources: Registered[]; outputs: DeploymentOutputs }> {
   const resources: Registered[] = [];
   pulumi.runtime.setMocks(
     {
@@ -34,7 +35,9 @@ async function run(contextOverrides: Parameters<typeof validContext>[0] = {}): P
     false,
   );
   const release = verifyRelease(makeRelease(), { source: SOURCE });
-  const outputs = deployCloudflare({ config: validConfig(), release, context: validContext(contextOverrides), secrets: { ...SECRETS_ENV } });
+  const config = validConfig();
+  if (app !== undefined) config.domains.app = app;
+  const outputs = deployCloudflare({ config, release, context: validContext(contextOverrides), secrets: { ...SECRETS_ENV } });
   await new Promise<void>((resolve) => outputs.appUrl.apply(() => resolve()));
   await new Promise((resolve) => setTimeout(resolve, 50));
   return { resources, outputs };
@@ -101,7 +104,7 @@ describe('Cloudflare resource graph', () => {
   it('applies the v1 migration to a new Worker and none to a Worker already at v1', async () => {
     const fresh = await run();
     assert.deepEqual(byType(fresh.resources, 'WorkersScript')[0]!.inputs.migrations, { newTag: 'v1', newSqliteClasses: ['ArtifactObject', 'SiteHubObject'] });
-    const existing = await run({ liveMigrationTag: 'v1', inventory: { workerExists: true, databaseExists: true, dnsRecords: [], routes: [] } });
+    const existing = await run({ liveMigrationTag: 'v1', inventory: { workerExists: true, databaseExists: true, dnsRecords: [], routes: [], appRecords: [], appCustomDomains: [] } });
     assert.equal(byType(existing.resources, 'WorkersScript')[0]!.inputs.migrations, undefined);
   });
 
@@ -133,6 +136,34 @@ describe('Cloudflare resource graph', () => {
     }
     const serialized = JSON.stringify({ ...outputs, appUrl: undefined, contentOrigin: undefined, healthCheckUrl: undefined, cloudflare: { ...outputs.cloudflare, workerName: undefined, databaseName: undefined, databaseId: undefined } });
     assert.ok(!serialized.includes(SECRETS_ENV.OA_SIGNING_KEYS) && !serialized.includes(SECRETS_ENV.OA_OWNER_KEY));
+  });
+
+  it('puts the app on a Custom Domain of its own zone and turns workers.dev off, as an update, never a delete', async () => {
+    const appZone = { id: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', name: 'example.com' };
+    const { resources, outputs } = await run({ appZone }, 'artifacts.example.com');
+    assert.deepEqual(byType(resources, 'WorkersCustomDomain').map((r) => [r.name, r.inputs]), [
+      ['app-domain', { accountId: '0123456789abcdef0123456789abcdef', hostname: 'artifacts.example.com', service: 'open-artifacts', zoneId: appZone.id }],
+    ]);
+    // Same logical name as on workers.dev, only `enabled` changes: switching is an update the plan gate allows.
+    assert.deepEqual(byType(resources, 'WorkersScriptSubdomain').map((r) => [r.name, r.inputs.enabled]), [['workers-dev', false]]);
+    const value = <T>(o: pulumi.Output<T>) => new Promise<T>((resolve) => o.apply(resolve));
+    assert.equal(await value(outputs.appUrl), 'https://artifacts.example.com');
+    assert.equal(outputs.disabledWorkersDevUrl, 'https://open-artifacts.example-account.workers.dev');
+    const vars = Object.fromEntries((unwrap(byType(resources, 'WorkersScript')[0]!.inputs.bindings) as any[]).filter((b) => b.type === 'plain_text').map((b) => [b.name, b.text]));
+    assert.equal(vars.OA_APP_ORIGIN, 'https://artifacts.example.com');
+    assert.equal(vars.OA_CONTENT_ORIGIN, 'https://{id}.example-content.net');
+    assert.ok(!('OA_CONTENT_SAME_SITE' in vars));
+  });
+
+  it('exports every output as a stack output, so the smoke test and the summary see it', async () => {
+    const { outputs } = await run();
+    const exported = [...readFileSync(new URL('../infra/index.ts', import.meta.url), 'utf8').matchAll(/^export const (\w+) = outputs\.(\w+);$/gm)];
+    assert.ok(exported.every(([, name, key]) => name === key), 'an export renames its output');
+    assert.deepEqual(exported.map(([, name]) => name).sort(), Object.keys(outputs).sort());
+  });
+
+  it('refuses an app host name without the zone preflight found', async () => {
+    await assert.rejects(run({}, 'artifacts.example.com'), /no app zone/);
   });
 
   it('refuses a live migration tag the release does not know', async () => {

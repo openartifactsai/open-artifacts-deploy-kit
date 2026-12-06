@@ -15,6 +15,7 @@ export const TYPES = {
   cron: 'cloudflare:index/workersCronTrigger:WorkersCronTrigger',
   dns: 'cloudflare:index/dnsRecord:DnsRecord',
   route: 'cloudflare:index/workersRoute:WorkersRoute',
+  customDomain: 'cloudflare:index/workersCustomDomain:WorkersCustomDomain',
 } as const;
 
 /** Resources holding application data: the catalog (D1) and the artifacts (the Worker's Durable Objects). */
@@ -104,6 +105,12 @@ export function checkPlan(preview: PreviewJson, inventory: CloudflareInventory, 
     if (type === TYPES.route) {
       const others = inventory.routes;
       if (others.length > 0) violations.push(`${where}: the content zone already has Worker routes (${others.slice(0, 5).map((r) => r.pattern).join(', ')}); the zone must serve nothing else`);
+    }
+    if (type === TYPES.customDomain) {
+      const records = inventory.appRecords ?? [];
+      if (records.length > 0) violations.push(`${where}: the app's host name already has DNS records (${records.map((r) => `${r.type} ${r.name}`).join(', ')}); remove them or pick another name for domains.app`);
+      const domains = inventory.appCustomDomains ?? [];
+      if (domains.length > 0) violations.push(`${where}: the app's host name is already a Custom Domain of Worker ${domains.map((d) => d.service).join(', ')}; this stack does not manage it`);
     }
   }
   return { violations, summary };

@@ -58,7 +58,7 @@ export function validConfig(): DeploymentConfig {
     apiVersion: 'deploy.open-artifacts.ai/v1alpha1',
     application: { ...SOURCE },
     provider: 'cloudflare',
-    domains: { app: { mode: 'workers-dev' }, content: { zone: 'example-content.net' } },
+    domains: { content: 'example-content.net' },
     settings: { ownerName: 'Owner', signup: 'invite', publicAccess: false },
     cloudflare: { workerName: 'open-artifacts', databaseName: 'open-artifacts' },
   };
@@ -69,8 +69,9 @@ export function validContext(overrides: Partial<DeployContext> = {}): DeployCont
     accountId: '0123456789abcdef0123456789abcdef',
     accountSubdomain: 'example-account',
     contentZoneId: 'fedcba9876543210fedcba9876543210',
+    appZone: null,
     liveMigrationTag: null,
-    inventory: { workerExists: false, databaseExists: false, dnsRecords: [], routes: [] },
+    inventory: { workerExists: false, databaseExists: false, dnsRecords: [], routes: [], appRecords: [], appCustomDomains: [] },
     ...overrides,
   };
 }

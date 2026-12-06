@@ -27,7 +27,7 @@ describe('deployment.yaml', () => {
     assert.equal(config.provider, 'cloudflare');
     assert.equal(config.settings.publicAccess, false);
     const problems = problemsOf(() => loadDeployment(EXAMPLE_DEPLOYMENT_FILE, 'deploy'));
-    assert.deepEqual(problems, ['domains.content.zone: replace the placeholder before deploying']);
+    assert.deepEqual(problems, ['domains.content: replace the placeholder before deploying']);
   });
 
   it('the committed template pins the release tag to a full commit SHA', () => {
@@ -37,7 +37,8 @@ describe('deployment.yaml', () => {
   });
 
   it('accepts a complete configuration for a deploy', () => {
-    assert.equal(validateDeployment(validConfig(), 'deploy').domains.content.zone, 'example-content.net');
+    assert.equal(validateDeployment(validConfig(), 'deploy').domains.content, 'example-content.net');
+    assert.equal(validateDeployment(validConfig(), 'deploy').domains.app, undefined, 'no app host name: the workers.dev address');
   });
 
   it('refuses missing required fields', () => {
@@ -72,9 +73,25 @@ describe('deployment.yaml', () => {
     }
   });
 
-  it('refuses an unsupported provider or app mode', () => {
+  it('refuses an unsupported provider, and the old object form of domains', () => {
     assert.ok(problemsOf(() => validateDeployment(withChange((c) => (c.provider = 'aws')), 'template')).some((p) => p.startsWith('provider')));
-    assert.ok(problemsOf(() => validateDeployment(withChange((c) => (c.domains.app.mode = 'custom-domain')), 'template')).some((p) => p.startsWith('domains.app.mode')));
+    assert.ok(problemsOf(() => validateDeployment(withChange((c) => (c.domains.app = { mode: 'workers-dev' })), 'template')).some((p) => p.startsWith('domains.app')));
+    assert.ok(problemsOf(() => validateDeployment(withChange((c) => (c.domains.content = { zone: 'example-content.net' })), 'template')).some((p) => p.startsWith('domains.content')));
+  });
+
+  it('accepts an app host name of another site, at a zone apex or under it', () => {
+    for (const app of ['artifacts.example.com', 'example.com', 'artifacts.example.co.uk', 'a.b.example.com']) {
+      assert.equal(validateDeployment(withChange((c) => (c.domains.app = app)), 'deploy').domains.app, app);
+    }
+  });
+
+  it('refuses an app host name on the content zone\'s site, on workers.dev, or malformed', () => {
+    for (const app of ['app.example-content.net', 'example-content.net', 'art-x.example-content.net']) {
+      assert.ok(problemsOf(() => validateDeployment(withChange((c) => (c.domains.app = app)), 'deploy')).some((p) => p.startsWith('domains.app') && /same site/.test(p)), app);
+    }
+    for (const app of ['oa.acme.workers.dev', 'https://oa.example.com', 'OA.example.com', '*.example.com', 'co.uk', '192.0.2.1', '']) {
+      assert.ok(problemsOf(() => validateDeployment(withChange((c) => (c.domains.app = app)), 'deploy')).some((p) => p.startsWith('domains.app')), app);
+    }
   });
 
   it('refuses invalid settings values', () => {
@@ -92,9 +109,9 @@ describe('deployment.yaml', () => {
 
   it('refuses invalid content zones', () => {
     for (const zone of ['https://example.net', 'Example.net', '*.example.net', 'example', 'co.uk', 'github.io', '192.0.2.1', 'example.net/']) {
-      assert.ok(problemsOf(() => validateDeployment(withChange((c) => (c.domains.content.zone = zone)), 'template')).some((p) => p.startsWith('domains.content.zone')), zone);
+      assert.ok(problemsOf(() => validateDeployment(withChange((c) => (c.domains.content = zone)), 'template')).some((p) => p.startsWith('domains.content')), zone);
     }
-    assert.doesNotThrow(() => validateDeployment(withChange((c) => (c.domains.content.zone = 'example-content.co.uk')), 'deploy'));
+    assert.doesNotThrow(() => validateDeployment(withChange((c) => (c.domains.content = 'example-content.co.uk')), 'deploy'));
   });
 
   it('reports YAML errors and duplicate keys instead of guessing', () => {

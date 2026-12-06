@@ -1,17 +1,19 @@
 // Checks a deployed site from outside, then writes the deployment summary (stdout and the GitHub step summary).
 // Reads the stack's outputs (`pulumi stack output --json`); none of them is secret.
 //
-//   node scripts/smoke-test.ts --outputs .deploy/stack-outputs.json [--timeout 300]
+//   node scripts/smoke-test.ts --outputs .deploy/stack-outputs.json [--timeout 900]
 //
-// Checks, each retried until the timeout (a new workers.dev name, DNS record or route can take a while to answer):
+// Checks, each retried until the timeout (a new workers.dev name, DNS record or route can take a while to answer, and a
+// new Custom Domain's certificate took five minutes on a live account):
 //   1. the app's health check answers 200 with the deployed version (the Worker runs, its settings parse, D1 answers);
 //   2. the same health check through a content host (the wildcard DNS record, the route and the certificate work);
 //   3. a content host does not serve the app (origin isolation: the Worker refuses app routes there);
-//   4. the sign-in page answers 200 on the app origin.
+//   4. the sign-in page answers 200 on the app origin;
+//   5. with an app host name of its own (domains.app), the turned-off workers.dev address no longer serves the app.
 import { appendFileSync, readFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 
-const { values } = parseArgs({ options: { outputs: { type: 'string' }, timeout: { type: 'string', default: '300' } } });
+const { values } = parseArgs({ options: { outputs: { type: 'string' }, timeout: { type: 'string', default: '900' } } });
 if (!values.outputs) {
   console.error('--outputs is required.');
   process.exit(1);
@@ -27,6 +29,7 @@ const contentOrigin = str('contentOrigin');
 const version = str('applicationVersion');
 const commit = str('sourceCommit');
 const probeHost = new URL(contentOrigin.replace('{id}', 'oa-smoke-check')).origin;
+const disabledWorkersDev = typeof outputs.disabledWorkersDevUrl === 'string' && outputs.disabledWorkersDevUrl !== '' ? outputs.disabledWorkersDevUrl : null;
 const deadline = Date.now() + Number(values.timeout) * 1000;
 
 interface Check {
@@ -60,6 +63,14 @@ const checks: Check[] = [
       return response.status === 200 ? null : `HTTP ${response.status}`;
     },
   },
+  ...(disabledWorkersDev
+    ? [
+        {
+          name: 'workers.dev address is turned off',
+          run: async () => (await healthAt(disabledWorkersDev).catch(() => 'unreachable')) === null ? `the app still answers on ${disabledWorkersDev}` : null,
+        },
+      ]
+    : []),
 ];
 
 const results: { name: string; problem: string | null }[] = [];

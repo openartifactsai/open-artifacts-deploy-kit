@@ -28,8 +28,11 @@ function fakeApi(overrides: Routes = {}): { api: CloudflareApi; calls: { url: st
   const calls: { url: string; auth: string }[] = [];
   const fetchImpl: Fetch = async (url, init) => {
     calls.push({ url, auth: init.headers.authorization! });
-    const path = new URL(url).pathname.replace('/client/v4', '');
-    const route = routes[path];
+    const parsed = new URL(url);
+    const path = parsed.pathname.replace('/client/v4', '');
+    // A route keyed with its query (`/zones?name=…`) wins over the bare path.
+    const name = parsed.searchParams.get('name') ?? parsed.searchParams.get('hostname');
+    const route = (name !== null ? routes[`${path}?${name}`] : undefined) ?? routes[path];
     if (!route) return new Response(JSON.stringify({ success: false, errors: [{ code: 7003, message: 'No route' }] }), { status: 404 });
     return new Response(JSON.stringify(route.body), { status: route.status ?? 200 });
   };
@@ -46,8 +49,9 @@ describe('preflight', () => {
       accountId: ACCOUNT,
       accountSubdomain: 'acme',
       contentZoneId: ZONE_ID,
+      appZone: null,
       liveMigrationTag: null,
-      inventory: { workerExists: false, databaseExists: false, dnsRecords: [], routes: [] },
+      inventory: { workerExists: false, databaseExists: false, dnsRecords: [], routes: [], appRecords: [], appCustomDomains: [] },
     });
     assert.ok(calls.every((c) => c.auth === 'Bearer test-token-value' && c.url.startsWith('https://api.cloudflare.com/client/v4/')));
   });
@@ -66,7 +70,51 @@ describe('preflight', () => {
       databaseExists: true,
       dnsRecords: [{ id: 'w', name: 'www.example-content.net', type: 'CNAME' }],
       routes: [{ id: 'r', pattern: '*.example-content.net/*', script: 'open-artifacts' }],
+      appRecords: [],
+      appCustomDomains: [],
     });
+  });
+
+  const APP_ZONE = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+  const withApp = (app: string) => ({ ...validConfig(), domains: { content: 'example-content.net', app } });
+  const appZoneRoutes = {
+    '/zones?artifacts.example.com': ok([]),
+    '/zones?example.com': ok([{ id: APP_ZONE, name: 'example.com', status: 'active' }]),
+    [`/zones/${APP_ZONE}/dns_records`]: ok([{ id: 'mx', name: 'example.com', type: 'MX' }]),
+    [`/accounts/${ACCOUNT}/workers/domains`]: ok([]),
+  };
+
+  it('finds the zone that holds the app host name, its parent or its apex', async () => {
+    const sub = await runPreflight(fakeApi(appZoneRoutes).api, withApp('artifacts.example.com'), ACCOUNT);
+    assert.deepEqual(sub.appZone, { id: APP_ZONE, name: 'example.com' });
+    assert.deepEqual([sub.inventory.appRecords, sub.inventory.appCustomDomains], [[], []]);
+    const apex = await runPreflight(fakeApi(appZoneRoutes).api, withApp('example.com'), ACCOUNT);
+    assert.deepEqual(apex.appZone, { id: APP_ZONE, name: 'example.com' });
+  });
+
+  it('reports A, AAAA and CNAME records and Custom Domains on the app host name, not its MX or TXT', async () => {
+    const { api } = fakeApi({
+      ...appZoneRoutes,
+      [`/zones/${APP_ZONE}/dns_records`]: ok([
+        { id: 'a', name: 'example.com', type: 'A' },
+        { id: 'mx', name: 'example.com', type: 'MX' },
+        { id: 'txt', name: 'example.com', type: 'TXT' },
+      ]),
+      [`/accounts/${ACCOUNT}/workers/domains`]: ok([{ id: 'd', hostname: 'example.com', service: 'blog' }]),
+    });
+    const context = await runPreflight(api, withApp('example.com'), ACCOUNT);
+    assert.deepEqual(context.inventory.appRecords, [{ id: 'a', name: 'example.com', type: 'A' }]);
+    assert.deepEqual(context.inventory.appCustomDomains, [{ id: 'd', hostname: 'example.com', service: 'blog' }]);
+  });
+
+  it('refuses an app host name no zone of the account holds, or a pending one', async () => {
+    await assert.rejects(runPreflight(fakeApi({ ...appZoneRoutes, '/zones?example.com': ok([]) }).api, withApp('artifacts.example.com'), ACCOUNT), /No zone on this Cloudflare account holds artifacts.example.com \(looked for artifacts.example.com, example.com\)/);
+    await assert.rejects(runPreflight(fakeApi({ ...appZoneRoutes, '/zones?example.com': ok([{ id: APP_ZONE, name: 'example.com', status: 'pending' }]) }).api, withApp('artifacts.example.com'), ACCOUNT), /example.com is pending/);
+  });
+
+  it('needs no workers.dev subdomain when the app has a host name of its own', async () => {
+    const context = await runPreflight(fakeApi({ ...appZoneRoutes, [`/accounts/${ACCOUNT}/workers/subdomain`]: { status: 404, body: { success: false, errors: [{ code: 10007, message: 'not found' }] } } }).api, withApp('artifacts.example.com'), ACCOUNT);
+    assert.equal(context.accountSubdomain, null);
   });
 
   it('names the missing token permission on a refusal, without the token', async () => {

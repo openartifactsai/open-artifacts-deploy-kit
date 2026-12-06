@@ -7,7 +7,7 @@ import * as pulumi from '@pulumi/pulumi';
 import type { DeploymentConfig } from '../src/config.ts';
 import type { DeployContext } from '../src/context.ts';
 import { migrationsInput, pendingMigrations } from '../src/migrations.ts';
-import { deriveOrigins } from '../src/origins.ts';
+import { deriveOrigins, workersDevHost } from '../src/origins.ts';
 import { ASSETS_DIR, WORKER_DIR, type Release } from '../src/release.ts';
 import type { AppSecrets } from '../src/secrets.ts';
 import { applicationVars } from '../src/settings.ts';
@@ -24,6 +24,8 @@ export interface DeploymentOutputs {
   appUrl: pulumi.Output<string>;
   contentOrigin: pulumi.Output<string>;
   healthCheckUrl: pulumi.Output<string>;
+  /** The workers.dev address, turned off because the app has a host name of its own; null otherwise. */
+  disabledWorkersDevUrl: string | null;
   applicationVersion: string;
   sourceCommit: string;
   releaseDigest: string;
@@ -35,6 +37,7 @@ export interface DeploymentOutputs {
     databaseId: pulumi.Output<string>;
     contentZone: string;
     contentZoneId: string;
+    appHostname: string | null;
     migrationTag: string | null;
   };
 }
@@ -47,8 +50,10 @@ function releasePath(release: Release, ...parts: string[]): string {
 export function deployCloudflare({ config, release, context, secrets }: CloudflareDeploymentInput): DeploymentOutputs {
   const { contract, manifest } = release;
   const { accountId } = context;
-  const zone = config.domains.content.zone;
-  const origins = deriveOrigins({ workerName: config.cloudflare.workerName, accountSubdomain: context.accountSubdomain, contentZone: zone });
+  const zone = config.domains.content;
+  const appHostname = config.domains.app;
+  const origins = deriveOrigins({ workerName: config.cloudflare.workerName, accountSubdomain: context.accountSubdomain, contentZone: zone, appHostname });
+  if (appHostname !== undefined && !context.appZone) throw new Error('domains.app is set but the deploy context has no app zone: run preflight again.');
 
   const database = new cloudflare.D1Database('database', { accountId, name: config.cloudflare.databaseName }, { protect: true });
 
@@ -90,8 +95,15 @@ export function deployCloudflare({ config, release, context, secrets }: Cloudfla
     { protect: true, dependsOn: [database] },
   );
 
-  // The app's address: the Worker on the account's workers.dev subdomain, without preview URLs.
-  const workersDev = new cloudflare.WorkersScriptSubdomain('workers-dev', { accountId, scriptName: worker.scriptName, enabled: true, previewsEnabled: false });
+  // The workers.dev address, without preview URLs: the app's address, or turned off when the app has a host name of its
+  // own, so the site answers only on its own origins. Turning it off is an update of this resource, never a delete.
+  const workersDev = new cloudflare.WorkersScriptSubdomain('workers-dev', { accountId, scriptName: worker.scriptName, enabled: appHostname === undefined, previewsEnabled: false });
+
+  // The app on a host name of its own: a Custom Domain (Cloudflare makes its DNS record and certificate).
+  const appDomain =
+    appHostname !== undefined
+      ? new cloudflare.WorkersCustomDomain('app-domain', { accountId, hostname: appHostname, service: worker.scriptName, zoneId: context.appZone!.id })
+      : undefined;
 
   if (contract.crons.length > 0) {
     new cloudflare.WorkersCronTrigger('schedules', { accountId, scriptName: worker.scriptName, schedules: contract.crons.map((cron) => ({ cron })) });
@@ -110,11 +122,14 @@ export function deployCloudflare({ config, release, context, secrets }: Cloudfla
   });
   new cloudflare.WorkersRoute('content-route', { zoneId: context.contentZoneId, pattern: `*.${zone}/*`, script: worker.scriptName }, { dependsOn: [dns] });
 
-  const ready = pulumi.all([workersDev.id, dns.id]);
+  const ready = pulumi.all([workersDev.id, dns.id, ...(appDomain ? [appDomain.id] : [])]);
+  // With a host name of its own, the workers.dev address the smoke test expects to be off.
+  const workersDevUrl = appHostname !== undefined && context.accountSubdomain ? `https://${workersDevHost(config.cloudflare.workerName, context.accountSubdomain)}` : null;
   return {
     appUrl: ready.apply(() => origins.app),
     contentOrigin: ready.apply(() => origins.content),
     healthCheckUrl: ready.apply(() => `${origins.app}/__open-artifacts/health`),
+    disabledWorkersDevUrl: workersDevUrl,
     applicationVersion: manifest.applicationVersion,
     sourceCommit: manifest.source.commit,
     releaseDigest: release.digest,
@@ -126,6 +141,7 @@ export function deployCloudflare({ config, release, context, secrets }: Cloudfla
       databaseId: database.uuid,
       contentZone: zone,
       contentZoneId: context.contentZoneId,
+      appHostname: appHostname ?? null,
       migrationTag: contract.migrations.at(-1)?.tag ?? null,
     },
   };

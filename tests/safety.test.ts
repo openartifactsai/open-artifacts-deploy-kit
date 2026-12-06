@@ -9,7 +9,7 @@ import { checkPlan, formatGate, TYPES, type PreviewJson, type PreviewStep } from
 import { FIXTURES, upstreamContract } from './helpers.ts';
 
 const CREATE_PLAN = JSON.parse(readFileSync(`${FIXTURES}preview-create.json`, 'utf8')) as PreviewJson;
-const EMPTY: CloudflareInventory = { workerExists: false, databaseExists: false, dnsRecords: [], routes: [] };
+const EMPTY: CloudflareInventory = { workerExists: false, databaseExists: false, dnsRecords: [], routes: [], appRecords: [], appCustomDomains: [] };
 const contract = upstreamContract();
 
 function plan(change: (steps: PreviewStep[]) => void): PreviewJson {
@@ -82,6 +82,8 @@ describe('destructive change gate', () => {
       databaseExists: true,
       dnsRecords: [{ id: 'r1', name: 'www.example-content.net', type: 'CNAME' }],
       routes: [{ id: 'x1', pattern: 'shop.example-content.net/*', script: 'shop' }],
+      appRecords: [],
+      appCustomDomains: [],
     };
     const { violations } = checkPlan(CREATE_PLAN, occupied, contract);
     assert.equal(violations.length, 4, violations.join('\n'));
@@ -91,8 +93,27 @@ describe('destructive change gate', () => {
     assert.ok(violations.some((v) => /shop.example-content.net/.test(v)));
   });
 
+  it('refuses a Custom Domain over records or a Custom Domain already on the app host name', () => {
+    const custom = plan((steps) => {
+      steps.push({ op: 'create', urn: 'urn:pulumi:test::open-artifacts::cloudflare:index/workersCustomDomain:WorkersCustomDomain::app-domain', newState: { type: TYPES.customDomain, inputs: { hostname: 'artifacts.example.com' } } });
+    });
+    assert.deepEqual(checkPlan(custom, EMPTY, contract).violations, []);
+    const taken = { ...EMPTY, appRecords: [{ id: 'a', name: 'artifacts.example.com', type: 'CNAME' }], appCustomDomains: [{ id: 'd', hostname: 'artifacts.example.com', service: 'blog' }] };
+    const { violations } = checkPlan(custom, taken, contract);
+    assert.equal(violations.length, 2, violations.join('\n'));
+    assert.ok(violations.some((v) => /already has DNS records \(CNAME artifacts.example.com\)/.test(v)));
+    assert.ok(violations.some((v) => /already a Custom Domain of Worker blog/.test(v)));
+  });
+
+  it('refuses removing the app host name: deleting the Custom Domain needs a manual operation', () => {
+    const removed = plan((steps) => {
+      steps.push({ op: 'delete', urn: 'urn:pulumi:test::open-artifacts::cloudflare:index/workersCustomDomain:WorkersCustomDomain::app-domain', oldState: { type: TYPES.customDomain } });
+    });
+    assert.ok(checkPlan(removed, EMPTY, contract).violations.some((v) => /app-domain .*"delete" is not allowed/.test(v)));
+  });
+
   it('does not count resources this stack already manages as a takeover', () => {
-    const managed: CloudflareInventory = { workerExists: true, databaseExists: true, dnsRecords: [{ id: 'ours', name: '*.example-content.net', type: 'AAAA' }], routes: [{ id: 'ours', pattern: '*.example-content.net/*' }] };
+    const managed: CloudflareInventory = { workerExists: true, databaseExists: true, dnsRecords: [{ id: 'ours', name: '*.example-content.net', type: 'AAAA' }], routes: [{ id: 'ours', pattern: '*.example-content.net/*' }], appRecords: [], appCustomDomains: [] };
     assert.deepEqual(checkPlan(samePlan(), managed, contract).violations, []);
   });
 

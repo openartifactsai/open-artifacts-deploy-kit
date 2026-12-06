@@ -74,8 +74,8 @@ Validate config → build release → verify release → select stack (create on
 
 ## Security model
 
-- **Origin isolation.** The app is at `https://<worker>.<subdomain>.workers.dev`, each artifact at
-  `https://<id>.<zone>`. They must be different registrable sites (checked with the Public Suffix List, private section
+- **Origin isolation.** The app is at `https://<worker>.<subdomain>.workers.dev`, or at `domains.app` (a Custom Domain,
+  with workers.dev turned off), each artifact at `https://<id>.<zone>`. They must be different registrable sites (checked with the Public Suffix List, private section
   included, where `workers.dev` is listed), so an artifact page can never read the app's cookies. The kit never sets
   `OA_CONTENT_SAME_SITE` or `OA_ALLOW_HTTP`; the Worker itself refuses same-site origins without the former.
 - **Dedicated content zone.** The route `*.<zone>/*` captures every subdomain, so the zone must serve nothing else; the
