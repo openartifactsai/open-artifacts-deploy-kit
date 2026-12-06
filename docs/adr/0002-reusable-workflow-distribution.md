@@ -51,14 +51,14 @@ probe reusable workflow from another repository, once by SHA and once by branch:
 
 ## Correction (2026-12-06)
 
-Both spike repositories belonged to one personal account. The first live deploy from a user's repository
-(`iceboundrock/oa-cf-demo`, private, GitHub Free, run 47585759527) called the kit in `openartifactsai` with
-`secrets: inherit`. The repository variables arrived; every secret arrived empty, and the run stopped at
-`pulumi stack select` with "PULUMI_ACCESS_TOKEN must be set". GitHub documents the limit: `inherit` passes secrets
-"across repositories within the same organization" or "across organizations within the same enterprise"
-(workflow syntax, `jobs.<job_id>.secrets.inherit`, read 2026-12-06). A user's repository is never in the kit's
-organization, so callers must name each secret. GitHub's `required: true` checks only that the caller names a secret,
-not that it has a value, so the deploy job's first step stops with the names of any required secret that arrived empty.
+Both spike repositories belonged to one personal account. The first live deploy from a user's repository (a private
+repository on GitHub Free, in a personal account) called the kit in `openartifactsai` with `secrets: inherit`. The
+repository variables arrived; every secret arrived empty, and the run stopped at `pulumi stack select` with
+"PULUMI_ACCESS_TOKEN must be set". GitHub documents the limit: `inherit` passes secrets "across repositories within
+the same organization" or "across organizations within the same enterprise" (workflow syntax,
+`jobs.<job_id>.secrets.inherit`, read 2026-12-06). A user's repository is never in the kit's organization, so callers
+must name each secret. GitHub's `required: true` checks only that the caller names a secret, not that it has a value,
+so the deploy job's first step stops with the names of any required secret that arrived empty.
 
 GitHub's documentation states the remaining facts used here: a private repository may call a reusable workflow in a
 public repository, and Dependabot updates the references of called reusable workflows.
