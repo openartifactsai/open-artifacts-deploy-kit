@@ -90,15 +90,21 @@ Create a **custom API token** (*My Profile > API Tokens > Create Token > Custom 
 
 | Scope | Permission | Used for |
 | --- | --- | --- |
-| Account (your account only) | Workers Scripts: Edit | The Worker, its assets, cron trigger and workers.dev address; reading the workers.dev subdomain and existing Workers |
+| Account (your account only) | Workers Scripts: Read | Preflight: reading the account's workers.dev subdomain and the existing Workers |
+| Account (your account only) | Workers Scripts: Edit | The Worker, its assets, cron trigger and workers.dev address |
 | Account (your account only) | D1: Edit | The database |
 | Zone (your content zone only) | Zone: Read | Finding the zone |
 | Zone (your content zone only) | DNS: Edit | The wildcard DNS record |
 | Zone (your content zone only) | Workers Routes: Edit | The wildcard route |
 
+Add *Workers Scripts* twice, once with Read and once with Edit. In the first live test (2026-12-06), a token without
+*Workers Scripts: Read* was refused preflight's first call, `GET /accounts/<id>/workers/subdomain`, with
+`403: 10000: Authentication error`. Leave *Client IP Address Filtering* empty: GitHub's runners change address on
+every run.
+
 Restrict *Account Resources* to your account and *Zone Resources* to the content zone. These are derived from the API
-calls the kit makes; they have not yet been confirmed on a live account (a missing permission fails preflight or the
-apply with a 403 that names the call).
+calls the kit makes; the full set has not yet been confirmed on a live account (a missing permission fails preflight
+or the apply with a 403 that names the call).
 
 ## Deploy
 
@@ -158,6 +164,8 @@ To find a release's commit: `git ls-remote https://github.com/openartifactsai/op
 | `domains.content.zone: replace the placeholder` | Set your zone in `deployment.yaml`. |
 | `Tag vX points at …, but deployment.yaml pins …` | The commit does not match the tag: copy it from `git ls-remote` as above. |
 | `Stack … does not exist or cannot be read` | First deploy: check **initialize_stack**. Otherwise check `PULUMI_STACK` and `PULUMI_ACCESS_TOKEN`. |
+| `GET /accounts/…/workers/subdomain failed (403: 10000: Authentication error)` | The token lacks *Workers Scripts: Read*, its *Account Resources* leave out this account, it has IP filtering, or the secret is not the token's value. |
+| `These secrets reached the kit empty: …` | Set them, and pass each one by name in your workflow's `secrets:` block (`secrets: inherit` does not cross organizations). |
 | `This account has no workers.dev subdomain yet` | Open *Workers & Pages* in the dashboard once. |
 | `Zone … is not on this Cloudflare account` or a 403 | The zone name, the account ID or the token's permissions (table above). |
 | `the content zone already has DNS records under its apex` | The zone is in use. Use a dedicated zone, or remove those records if they are not needed. |
