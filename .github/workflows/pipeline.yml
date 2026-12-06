@@ -8,8 +8,12 @@
 # (its deployment.yaml) goes under site/. Local actions are therefore ./kit/... paths.
 #
 # Two jobs with a hard boundary: `build` compiles the pinned upstream release with no secrets and no environment, and
-# hands over the release folder plus its SHA-256 digest; `deploy` gets the secrets (from the caller's GitHub
-# Environment `production`) and refuses a release whose digest differs. Secrets are set per step, only where used.
+# hands over the release folder plus its SHA-256 digest; `deploy` gets the secrets and refuses a release whose digest
+# differs. Secrets are set per step, only where used.
+#
+# The caller passes each secret by name (`secrets: NAME: ${{ secrets.NAME }}`). `secrets: inherit` reaches only a
+# reusable workflow of the same organization or enterprise, and users' repositories are not in this one's: with it,
+# every secret arrives empty. A secret the caller keeps on its `production` environment can still be passed by name.
 name: Pipeline
 
 on:
@@ -23,6 +27,17 @@ on:
         description: Create the Pulumi stack if it does not exist. Honoured only on a manual (workflow_dispatch) run.
         type: boolean
         required: true
+    secrets:
+      CLOUDFLARE_API_TOKEN:
+        required: true
+      PULUMI_ACCESS_TOKEN:
+        required: true
+      OA_SIGNING_KEYS:
+        required: true
+      OA_OWNER_KEY:
+        required: true
+      OA_AUTH:
+        required: false
 
 permissions: {}
 
@@ -110,6 +125,27 @@ jobs:
       RELEASE_DIGEST: ${{ needs.build.outputs.digest }}
       OA_DEPLOYMENT_FILE: ${{ github.workspace }}/site/deployment.yaml
     steps:
+      # `required: true` checks only that the caller names a secret, not that it has a value. Only whether each one is
+      # empty reaches this step, never a value.
+      - name: Check that the secrets arrived
+        working-directory: .
+        env:
+          HAS_CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
+          HAS_PULUMI_ACCESS_TOKEN: ${{ secrets.PULUMI_ACCESS_TOKEN != '' }}
+          HAS_OA_SIGNING_KEYS: ${{ secrets.OA_SIGNING_KEYS != '' }}
+          HAS_OA_OWNER_KEY: ${{ secrets.OA_OWNER_KEY != '' }}
+        run: |
+          missing=""
+          for name in CLOUDFLARE_API_TOKEN PULUMI_ACCESS_TOKEN OA_SIGNING_KEYS OA_OWNER_KEY; do
+            flag="HAS_$name"
+            if [ "${!flag}" != "true" ]; then missing="$missing $name"; fi
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::These secrets reached the kit empty:$missing. Set them in your repository (or its production environment), and pass each by name in your workflow's secrets: block, not with secrets: inherit."
+            exit 1
+          fi
+          echo "All required secrets arrived."
+
       - name: Check out the kit at the pinned commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

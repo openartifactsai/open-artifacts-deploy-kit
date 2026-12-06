@@ -130,6 +130,23 @@ describe('workflow security', () => {
     assert.equal(select.env?.INITIALIZE_STACK, "${{ inputs.initialize_stack && github.event_name == 'workflow_dispatch' }}");
   });
 
+  it('declares every secret it reads, so a caller can pass each by name (secrets: inherit stops at the organization)', () => {
+    const declared = workflow('pipeline.yml').on.workflow_call.secrets as Record<string, { required: boolean }>;
+    const used = [...new Set([...JSON.stringify(workflow('pipeline.yml').jobs).matchAll(/secrets\.([A-Z_]+)/g)].map((m) => m[1]!))].sort();
+    assert.deepEqual(Object.keys(declared).sort(), used);
+    assert.deepEqual(Object.keys(declared).filter((k) => declared[k]!.required).sort(), ['CLOUDFLARE_API_TOKEN', 'OA_OWNER_KEY', 'OA_SIGNING_KEYS', 'PULUMI_ACCESS_TOKEN']);
+  });
+
+  it('stops first in the deploy job when a required secret arrives empty, without exposing any value', () => {
+    const [check] = stepsOf('pipeline.yml', 'deploy');
+    assert.match(check!.name ?? '', /secrets arrived/);
+    for (const name of ['CLOUDFLARE_API_TOKEN', 'PULUMI_ACCESS_TOKEN', 'OA_SIGNING_KEYS', 'OA_OWNER_KEY']) {
+      assert.equal(check!.env?.[`HAS_${name}`], `\${{ secrets.${name} != '' }}`);
+      assert.match(check!.run!, new RegExp(name));
+    }
+    for (const value of Object.values(check!.env ?? {})) assert.match(value, /^\$\{\{ secrets\.[A-Z_]+ != '' \}\}$/, 'only emptiness, never a value');
+  });
+
   it('reads the caller\'s deployment.yaml, not the kit\'s example', () => {
     for (const job of ['build', 'deploy']) assert.equal(workflow('pipeline.yml').jobs[job].env.OA_DEPLOYMENT_FILE, '${{ github.workspace }}/site/deployment.yaml');
   });
