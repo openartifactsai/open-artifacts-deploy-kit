@@ -78,42 +78,42 @@ describe('preflight', () => {
   const APP_ZONE = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
   const withApp = (app: string) => ({ ...validConfig(), domains: { content: 'example-content.net', app } });
   const appZoneRoutes = {
-    '/zones?oa.ruoshi.li': ok([]),
-    '/zones?ruoshi.li': ok([{ id: APP_ZONE, name: 'ruoshi.li', status: 'active' }]),
-    [`/zones/${APP_ZONE}/dns_records`]: ok([{ id: 'mx', name: 'ruoshi.li', type: 'MX' }]),
+    '/zones?artifacts.example.com': ok([]),
+    '/zones?example.com': ok([{ id: APP_ZONE, name: 'example.com', status: 'active' }]),
+    [`/zones/${APP_ZONE}/dns_records`]: ok([{ id: 'mx', name: 'example.com', type: 'MX' }]),
     [`/accounts/${ACCOUNT}/workers/domains`]: ok([]),
   };
 
   it('finds the zone that holds the app host name, its parent or its apex', async () => {
-    const sub = await runPreflight(fakeApi(appZoneRoutes).api, withApp('oa.ruoshi.li'), ACCOUNT);
-    assert.deepEqual(sub.appZone, { id: APP_ZONE, name: 'ruoshi.li' });
+    const sub = await runPreflight(fakeApi(appZoneRoutes).api, withApp('artifacts.example.com'), ACCOUNT);
+    assert.deepEqual(sub.appZone, { id: APP_ZONE, name: 'example.com' });
     assert.deepEqual([sub.inventory.appRecords, sub.inventory.appCustomDomains], [[], []]);
-    const apex = await runPreflight(fakeApi(appZoneRoutes).api, withApp('ruoshi.li'), ACCOUNT);
-    assert.deepEqual(apex.appZone, { id: APP_ZONE, name: 'ruoshi.li' });
+    const apex = await runPreflight(fakeApi(appZoneRoutes).api, withApp('example.com'), ACCOUNT);
+    assert.deepEqual(apex.appZone, { id: APP_ZONE, name: 'example.com' });
   });
 
   it('reports A, AAAA and CNAME records and Custom Domains on the app host name, not its MX or TXT', async () => {
     const { api } = fakeApi({
       ...appZoneRoutes,
       [`/zones/${APP_ZONE}/dns_records`]: ok([
-        { id: 'a', name: 'ruoshi.li', type: 'A' },
-        { id: 'mx', name: 'ruoshi.li', type: 'MX' },
-        { id: 'txt', name: 'ruoshi.li', type: 'TXT' },
+        { id: 'a', name: 'example.com', type: 'A' },
+        { id: 'mx', name: 'example.com', type: 'MX' },
+        { id: 'txt', name: 'example.com', type: 'TXT' },
       ]),
-      [`/accounts/${ACCOUNT}/workers/domains`]: ok([{ id: 'd', hostname: 'ruoshi.li', service: 'blog' }]),
+      [`/accounts/${ACCOUNT}/workers/domains`]: ok([{ id: 'd', hostname: 'example.com', service: 'blog' }]),
     });
-    const context = await runPreflight(api, withApp('ruoshi.li'), ACCOUNT);
-    assert.deepEqual(context.inventory.appRecords, [{ id: 'a', name: 'ruoshi.li', type: 'A' }]);
-    assert.deepEqual(context.inventory.appCustomDomains, [{ id: 'd', hostname: 'ruoshi.li', service: 'blog' }]);
+    const context = await runPreflight(api, withApp('example.com'), ACCOUNT);
+    assert.deepEqual(context.inventory.appRecords, [{ id: 'a', name: 'example.com', type: 'A' }]);
+    assert.deepEqual(context.inventory.appCustomDomains, [{ id: 'd', hostname: 'example.com', service: 'blog' }]);
   });
 
   it('refuses an app host name no zone of the account holds, or a pending one', async () => {
-    await assert.rejects(runPreflight(fakeApi({ ...appZoneRoutes, '/zones?ruoshi.li': ok([]) }).api, withApp('oa.ruoshi.li'), ACCOUNT), /No zone on this Cloudflare account holds oa.ruoshi.li \(looked for oa.ruoshi.li, ruoshi.li\)/);
-    await assert.rejects(runPreflight(fakeApi({ ...appZoneRoutes, '/zones?ruoshi.li': ok([{ id: APP_ZONE, name: 'ruoshi.li', status: 'pending' }]) }).api, withApp('oa.ruoshi.li'), ACCOUNT), /ruoshi.li is pending/);
+    await assert.rejects(runPreflight(fakeApi({ ...appZoneRoutes, '/zones?example.com': ok([]) }).api, withApp('artifacts.example.com'), ACCOUNT), /No zone on this Cloudflare account holds artifacts.example.com \(looked for artifacts.example.com, example.com\)/);
+    await assert.rejects(runPreflight(fakeApi({ ...appZoneRoutes, '/zones?example.com': ok([{ id: APP_ZONE, name: 'example.com', status: 'pending' }]) }).api, withApp('artifacts.example.com'), ACCOUNT), /example.com is pending/);
   });
 
   it('needs no workers.dev subdomain when the app has a host name of its own', async () => {
-    const context = await runPreflight(fakeApi({ ...appZoneRoutes, [`/accounts/${ACCOUNT}/workers/subdomain`]: { status: 404, body: { success: false, errors: [{ code: 10007, message: 'not found' }] } } }).api, withApp('oa.ruoshi.li'), ACCOUNT);
+    const context = await runPreflight(fakeApi({ ...appZoneRoutes, [`/accounts/${ACCOUNT}/workers/subdomain`]: { status: 404, body: { success: false, errors: [{ code: 10007, message: 'not found' }] } } }).api, withApp('artifacts.example.com'), ACCOUNT);
     assert.equal(context.accountSubdomain, null);
   });
 

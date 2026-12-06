@@ -80,7 +80,7 @@ describe('deployment.yaml', () => {
   });
 
   it('accepts an app host name of another site, at a zone apex or under it', () => {
-    for (const app of ['oa.ruoshi.li', 'ruoshi.li', 'artifacts.example.co.uk', 'a.b.example.com']) {
+    for (const app of ['artifacts.example.com', 'example.com', 'artifacts.example.co.uk', 'a.b.example.com']) {
       assert.equal(validateDeployment(withChange((c) => (c.domains.app = app)), 'deploy').domains.app, app);
     }
   });

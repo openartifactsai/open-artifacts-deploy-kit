@@ -29,23 +29,23 @@ describe('origin security', () => {
   });
 
   it('serves the app on its own host name when domains.app is set, with no workers.dev subdomain needed', () => {
-    assert.deepEqual(deriveOrigins({ workerName: 'oa', accountSubdomain: null, contentZone: 'openartifacts.dev', appHostname: 'oa.ruoshi.li' }), {
-      app: 'https://oa.ruoshi.li',
-      content: 'https://{id}.openartifacts.dev',
+    assert.deepEqual(deriveOrigins({ workerName: 'oa', accountSubdomain: null, contentZone: 'example-content.net', appHostname: 'artifacts.example.com' }), {
+      app: 'https://artifacts.example.com',
+      content: 'https://{id}.example-content.net',
     });
-    assert.equal(deriveOrigins({ workerName: 'oa', accountSubdomain: 'acme', contentZone: 'openartifacts.dev', appHostname: 'ruoshi.li' }).app, 'https://ruoshi.li');
-    assert.throws(() => deriveOrigins({ workerName: 'oa', accountSubdomain: null, contentZone: 'openartifacts.dev' }), /no workers.dev subdomain/);
+    assert.equal(deriveOrigins({ workerName: 'oa', accountSubdomain: 'acme', contentZone: 'example-content.net', appHostname: 'example.com' }).app, 'https://example.com');
+    assert.throws(() => deriveOrigins({ workerName: 'oa', accountSubdomain: null, contentZone: 'example-content.net' }), /no workers.dev subdomain/);
   });
 
   it('refuses an app host name on the content site, whatever its depth or form', () => {
-    for (const appHostname of ['app.openartifacts.dev', 'openartifacts.dev', 'x.y.openartifacts.dev']) {
-      assert.throws(() => deriveOrigins({ workerName: 'oa', accountSubdomain: 'acme', contentZone: 'openartifacts.dev', appHostname }), /same site/, appHostname);
+    for (const appHostname of ['app.example-content.net', 'example-content.net', 'x.y.example-content.net']) {
+      assert.throws(() => deriveOrigins({ workerName: 'oa', accountSubdomain: 'acme', contentZone: 'example-content.net', appHostname }), /same site/, appHostname);
     }
   });
 
   it('lists the zones that could hold a host name, from the name itself up to its site', () => {
-    assert.deepEqual(zoneCandidates('oa.ruoshi.li'), ['oa.ruoshi.li', 'ruoshi.li']);
-    assert.deepEqual(zoneCandidates('ruoshi.li'), ['ruoshi.li']);
+    assert.deepEqual(zoneCandidates('artifacts.example.com'), ['artifacts.example.com', 'example.com']);
+    assert.deepEqual(zoneCandidates('example.com'), ['example.com']);
     assert.deepEqual(zoneCandidates('a.b.example.co.uk'), ['a.b.example.co.uk', 'b.example.co.uk', 'example.co.uk']);
   });
 

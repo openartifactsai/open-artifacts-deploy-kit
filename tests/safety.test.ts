@@ -95,13 +95,13 @@ describe('destructive change gate', () => {
 
   it('refuses a Custom Domain over records or a Custom Domain already on the app host name', () => {
     const custom = plan((steps) => {
-      steps.push({ op: 'create', urn: 'urn:pulumi:test::open-artifacts::cloudflare:index/workersCustomDomain:WorkersCustomDomain::app-domain', newState: { type: TYPES.customDomain, inputs: { hostname: 'oa.ruoshi.li' } } });
+      steps.push({ op: 'create', urn: 'urn:pulumi:test::open-artifacts::cloudflare:index/workersCustomDomain:WorkersCustomDomain::app-domain', newState: { type: TYPES.customDomain, inputs: { hostname: 'artifacts.example.com' } } });
     });
     assert.deepEqual(checkPlan(custom, EMPTY, contract).violations, []);
-    const taken = { ...EMPTY, appRecords: [{ id: 'a', name: 'oa.ruoshi.li', type: 'CNAME' }], appCustomDomains: [{ id: 'd', hostname: 'oa.ruoshi.li', service: 'blog' }] };
+    const taken = { ...EMPTY, appRecords: [{ id: 'a', name: 'artifacts.example.com', type: 'CNAME' }], appCustomDomains: [{ id: 'd', hostname: 'artifacts.example.com', service: 'blog' }] };
     const { violations } = checkPlan(custom, taken, contract);
     assert.equal(violations.length, 2, violations.join('\n'));
-    assert.ok(violations.some((v) => /already has DNS records \(CNAME oa.ruoshi.li\)/.test(v)));
+    assert.ok(violations.some((v) => /already has DNS records \(CNAME artifacts.example.com\)/.test(v)));
     assert.ok(violations.some((v) => /already a Custom Domain of Worker blog/.test(v)));
   });
 
