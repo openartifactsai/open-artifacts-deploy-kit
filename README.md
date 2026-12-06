@@ -27,8 +27,9 @@ changing one commit SHA, which Dependabot proposes as a pull request
 
 | Target | Status |
 | --- | --- |
-| Cloudflare (Workers, D1, Durable Objects), app on `workers.dev`, artifacts on a dedicated zone | Implemented. Checked offline: unit tests, Pulumi mock tests and the real Cloudflare provider planning offline. **Not yet deployed to a real account by this kit**: see [Live validation](docs/development.md#live-acceptance-runbook). |
-| App on your own domain, Cloudflare Access, one domain for both | Not implemented. |
+| Cloudflare (Workers, D1, Durable Objects), app on `workers.dev`, artifacts on a dedicated zone | Implemented. Deployed to a real account on 2026-12-06 (kit v0.3.0, Workers Free): deploy and smoke test passed, Desktop linked and published. Not yet run live: a repeat deploy, an upgrade, removal. |
+| App on a host name of your own (`domains.app`, a Custom Domain), artifacts on a dedicated zone | Implemented. Checked offline: unit tests, Pulumi mock tests and the real Cloudflare provider planning offline. **Not yet deployed to a real account.** |
+| Cloudflare Access, one domain for both (`OA_CONTENT_SAME_SITE`) | Not implemented. |
 | AWS, Azure, Google Cloud | Not implemented. |
 
 ## Prerequisites
@@ -39,8 +40,10 @@ changing one commit SHA, which Dependabot proposes as a pull request
    Workers Paid (USD 5 a month): nothing in the deployment changes. How Open Artifacts fares on Free has not been
    measured yet ([Cloudflare limits](https://developers.cloudflare.com/workers/platform/limits/),
    [upstream costs](https://github.com/openartifactsai/open-artifacts/blob/main/deploy/cloudflare/README.md#costs)).
-2. **A workers.dev subdomain** on that account: open *Workers & Pages* in the Cloudflare dashboard once and choose one.
-   The app will be at `https://open-artifacts.<your-subdomain>.workers.dev`.
+2. **Where the app answers.** By default, the Worker's workers.dev address: open *Workers & Pages* in the Cloudflare
+   dashboard once and choose a subdomain; the app will be at `https://open-artifacts.<your-subdomain>.workers.dev`. Or a
+   host name of your own, such as `artifacts.example.com` (`domains.app`), on a zone of the same account that is not
+   the content domain. That zone can serve other things; the name itself must be free.
 3. **A domain used for nothing else**, added to that Cloudflare account as an active zone, for example
    `example-content.net`. Each artifact is served at `https://<id>.example-content.net`, and the Worker takes every
    subdomain of it. The deploy refuses a zone that already has records or Worker routes under its apex.
@@ -51,7 +54,8 @@ changing one commit SHA, which Dependabot proposes as a pull request
 
 1. On [open-artifacts-cloudflare-deploy](https://github.com/openartifactsai/open-artifacts-cloudflare-deploy), click
    **Use this template** and create your repository (private is fine).
-2. In your repository, edit `deployment.yaml`: set `domains.content.zone` to your dedicated zone. Review `settings`.
+2. In your repository, edit `deployment.yaml`: set `domains.content` to your dedicated zone, and `domains.app` if the
+   app gets a host name of its own. Review `settings`.
    Commit.
 3. In your repository, *Settings > Environments*, create an environment named **`production`**. Add the Variables and
    Secrets below to it.
@@ -96,13 +100,16 @@ Create a **custom API token** (*My Profile > API Tokens > Create Token > Custom 
 | Zone (your content zone only) | Zone: Read | Finding the zone |
 | Zone (your content zone only) | DNS: Edit | The wildcard DNS record |
 | Zone (your content zone only) | Workers Routes: Edit | The wildcard route |
+| Zone (the app's zone, with `domains.app` only) | Zone: Read, DNS: Read, Workers Routes: Edit | Finding the zone, checking the name is free, the Custom Domain |
 
 Add *Workers Scripts* twice, once with Read and once with Edit. In the first live test (2026-12-06), a token without
 *Workers Scripts: Read* was refused preflight's first call, `GET /accounts/<id>/workers/subdomain`, with
 `403: 10000: Authentication error`. Leave *Client IP Address Filtering* empty: GitHub's runners change address on
 every run.
 
-Restrict *Account Resources* to your account and *Zone Resources* to the content zone. These are derived from the API
+Restrict *Account Resources* to your account and *Zone Resources* to the content zone (and the app's zone with
+`domains.app`). The permissions for `domains.app` follow upstream's guide and have not been confirmed on a live account
+yet. These are derived from the API
 calls the kit makes; the full set has not yet been confirmed on a live account (a missing permission fails preflight
 or the apply with a 403 that names the call).
 
@@ -120,7 +127,7 @@ company's SSO (Okta, Keycloak, Microsoft Entra and other OIDC providers), Open A
 Nothing is configured on Cloudflare for this.
 
 1. Register an OAuth application with the provider. The callback URL is on the app URL
-   (`https://<workerName>.<your-subdomain>.workers.dev`, shown in the run summary):
+   (`https://<workerName>.<your-subdomain>.workers.dev`, or `https://<domains.app>`; shown in the run summary):
    - GitHub: an *OAuth App* (not a GitHub App), callback `<app URL>/auth/github/callback`.
    - OIDC: callback `<app URL>/auth/oidc:<id>/callback`, where `<id>` is the `id` you give it in step 2.
 2. Set the Secret `OA_AUTH` on the `production` environment, as one line of JSON. GitHub next to the owner key:
@@ -161,7 +168,11 @@ To find a release's commit: `git ls-remote https://github.com/openartifactsai/op
 
 | Symptom | Cause and fix |
 | --- | --- |
-| `domains.content.zone: replace the placeholder` | Set your zone in `deployment.yaml`. |
+| `domains.content: replace the placeholder` | Set your zone in `deployment.yaml`. |
+| `domains.app: … is on the same site … as the content zone` | The app and the content need two registrable domains. Leave `domains.app` out, or use a name of another domain. |
+| `No zone on this Cloudflare account holds …` | Add the app's domain to the same Cloudflare account, or give the token Zone: Read on it. |
+| `the app's host name already has DNS records` | Remove the A, AAAA or CNAME record at that name, or pick another name. |
+| `domains: … must be string` after a kit update | `domains` changed in v0.4.0: `content: <zone>`, and `app: <host name>` or nothing. |
 | `Tag vX points at …, but deployment.yaml pins …` | The commit does not match the tag: copy it from `git ls-remote` as above. |
 | `Stack … does not exist or cannot be read` | First deploy: check **initialize_stack**. Otherwise check `PULUMI_STACK` and `PULUMI_ACCESS_TOKEN`. |
 | `GET /accounts/…/workers/subdomain failed (403: 10000: Authentication error)` | The token lacks *Workers Scripts: Read*, its *Account Resources* leave out this account, it has IP filtering, or the secret is not the token's value. |

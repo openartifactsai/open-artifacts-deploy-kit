@@ -27,13 +27,14 @@ try {
   const out = values.out ?? DEFAULT_CONTEXT_FILE;
   mkdirSync(dirname(out), { recursive: true });
   writeFileSync(out, `${JSON.stringify(context, null, 2)}\n`);
-  const origins = deriveOrigins({ workerName: config.cloudflare.workerName, accountSubdomain: context.accountSubdomain, contentZone: config.domains.content.zone });
+  const origins = deriveOrigins({ workerName: config.cloudflare.workerName, accountSubdomain: context.accountSubdomain, contentZone: config.domains.content, appHostname: config.domains.app });
   console.log(`Preflight passed for stack ${stack}.`);
-  console.log(`  App origin:      ${origins.app}`);
+  console.log(`  App origin:      ${origins.app}${context.appZone ? ` (Custom Domain on zone ${context.appZone.name}; workers.dev turned off)` : ''}`);
   console.log(`  Content origin:  ${origins.content}`);
   console.log(`  Worker:          ${context.inventory.workerExists ? `exists (migration tag ${context.liveMigrationTag ?? 'none'})` : 'not created yet'}`);
   console.log(`  Database:        ${context.inventory.databaseExists ? 'exists' : 'not created yet'}`);
-  console.log(`  Zone records under the apex: ${context.inventory.dnsRecords.length}; Worker routes: ${context.inventory.routes.length}`);
+  console.log(`  Content zone records under the apex: ${context.inventory.dnsRecords.length}; Worker routes: ${context.inventory.routes.length}`);
+  if (context.appZone) console.log(`  App host name: ${context.inventory.appRecords.length} conflicting DNS records, ${context.inventory.appCustomDomains.length} Custom Domains`);
 } catch (error) {
   console.error(`Preflight failed: ${error instanceof Error ? error.message : String(error)}`);
   process.exit(1);

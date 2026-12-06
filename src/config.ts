@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { Ajv } from 'ajv';
 import { parse as parseYaml } from 'yaml';
-import { checkContentZone } from './origins.ts';
+import { checkAppHostname, checkContentZone } from './origins.ts';
 
 export const REPO_ROOT = fileURLToPath(new URL('..', import.meta.url));
 /** The example configuration, kept in step with the user template's deployment.yaml. */
@@ -17,7 +17,8 @@ export interface DeploymentConfig {
   apiVersion: 'deploy.open-artifacts.ai/v1alpha1';
   application: { repository: string; version: string; commit?: string };
   provider: 'cloudflare';
-  domains: { app: { mode: 'workers-dev' }; content: { zone: string } };
+  /** `app`: the app's host name (a Custom Domain); left out, the Worker's workers.dev address. `content`: the content zone. */
+  domains: { app?: string; content: string };
   settings: {
     ownerName?: string;
     owners?: string[];
@@ -76,7 +77,9 @@ export function validateDeployment(document: unknown, mode: ValidationMode): Dep
   const problems: string[] = [];
   const pending = placeholders(config, '');
   if (mode === 'deploy') for (const path of pending) problems.push(`${path}: replace the placeholder before deploying`);
-  if (!PLACEHOLDER.test(config.domains.content.zone)) problems.push(...checkContentZone(config.domains.content.zone));
+  const { app, content } = config.domains;
+  if (!PLACEHOLDER.test(content)) problems.push(...checkContentZone(content));
+  if (app !== undefined && !PLACEHOLDER.test(app) && !PLACEHOLDER.test(content) && checkContentZone(content).length === 0) problems.push(...checkAppHostname(app, content));
   if (problems.length > 0) throw new ConfigError(problems);
   return config;
 }
